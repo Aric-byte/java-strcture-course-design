@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cms.mapper.CmsArticleMapper">
+
+    <select id="selectArticlePage" resultType="com.cms.vo.ArticleVO">
+        SELECT a.id,
+               a.title,
+               a.summary,
+               a.category_id   AS categoryId,
+               c.name          AS categoryName,
+               a.author_id     AS authorId,
+               u.nickname      AS authorName,
+               a.status,
+               a.auditor_id    AS auditorId,
+               au.nickname     AS auditorName,
+               a.audit_remark  AS auditRemark,
+               a.publish_time  AS publishTime,
+               a.view_count    AS viewCount,
+               a.create_time   AS createTime,
+               a.update_time   AS updateTime
+        FROM cms_article a
+        LEFT JOIN cms_category c ON c.id = a.category_id
+        LEFT JOIN sys_user u     ON u.id = a.author_id
+        LEFT JOIN sys_user au    ON au.id = a.auditor_id
+        <where>
+            a.deleted = 0
+            <if test="q != null">
+                <if test="q.keyword != null and q.keyword != ''">
+                    AND (a.title LIKE CONCAT('%', #{q.keyword}, '%')
+                         OR a.summary LIKE CONCAT('%', #{q.keyword}, '%'))
+                </if>
+                <if test="q.categoryId != null">
+                    AND a.category_id = #{q.categoryId}
+                </if>
+                <if test="q.authorId != null">
+                    AND a.author_id = #{q.authorId}
+                </if>
+                <if test="q.status != null">
+                    AND a.status = #{q.status}
+                </if>
+                <if test="q.startTime != null">
+                    AND a.create_time &gt;= #{q.startTime}
+                </if>
+                <if test="q.endTime != null">
+                    AND a.create_time &lt;= #{q.endTime}
+                </if>
+            </if>
+        </where>
+        <choose>
+            <when test="q != null and q.orderBy == 'publishTime_desc'">
+                ORDER BY a.publish_time DESC, a.id DESC
+            </when>
+            <when test="q != null and q.orderBy == 'viewCount_desc'">
+                ORDER BY a.view_count DESC, a.id DESC
+            </when>
+            <when test="q != null and q.orderBy == 'createTime_asc'">
+                ORDER BY a.create_time ASC, a.id ASC
+            </when>
+            <otherwise>
+                ORDER BY a.id DESC
+            </otherwise>
+        </choose>
+    </select>
+
+    <select id="selectArticleDetail" resultType="com.cms.vo.ArticleVO">
+        SELECT a.id,
+               a.title,
+               a.summary,
+               a.content,
+               a.category_id   AS categoryId,
+               c.name          AS categoryName,
+               a.author_id     AS authorId,
+               u.nickname      AS authorName,
+               a.status,
+               a.auditor_id    AS auditorId,
+               au.nickname     AS auditorName,
+               a.audit_remark  AS auditRemark,
+               a.publish_time  AS publishTime,
+               a.view_count    AS viewCount,
+               a.create_time   AS createTime,
+               a.update_time   AS updateTime
+        FROM cms_article a
+        LEFT JOIN cms_category c ON c.id = a.category_id
+        LEFT JOIN sys_user u     ON u.id = a.author_id
+        LEFT JOIN sys_user au    ON au.id = a.auditor_id
+        WHERE a.id = #{id} AND a.deleted = 0
+    </select>
+
+</mapper>

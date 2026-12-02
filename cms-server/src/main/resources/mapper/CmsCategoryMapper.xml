@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cms.mapper.CmsCategoryMapper">
+
+    <select id="selectAllWithArticleCount" resultType="com.cms.vo.CategoryTreeVO">
+        SELECT c.id,
+               c.parent_id    AS parentId,
+               c.name,
+               c.sort_order   AS sortOrder,
+               c.status,
+               COUNT(a.id)    AS articleCount
+        FROM cms_category c
+        LEFT JOIN cms_article a ON a.category_id = c.id AND a.deleted = 0
+        WHERE c.deleted = 0
+        <if test="status != null">
+            AND c.status = #{status}
+        </if>
+        GROUP BY c.id, c.parent_id, c.name, c.sort_order, c.status
+        ORDER BY c.sort_order ASC, c.id ASC
+    </select>
+
+</mapper>

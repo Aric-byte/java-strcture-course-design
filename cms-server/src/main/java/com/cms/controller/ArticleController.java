@@ -1,0 +1,85 @@
+package com.cms.controller;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.cms.annotation.RequirePerm;
+import com.cms.common.Result;
+import com.cms.dto.ArticleAuditDTO;
+import com.cms.dto.ArticleQueryDTO;
+import com.cms.dto.ArticleSaveDTO;
+import com.cms.service.ArticleService;
+import com.cms.vo.ArticleVO;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/** 文章管理与审核流 RESTful 接口 */
+@RestController
+@RequestMapping("/articles")
+public class ArticleController {
+
+    @Autowired
+    private ArticleService articleService;
+
+    @GetMapping
+    @RequirePerm("cms:article:list")
+    public Result<IPage<ArticleVO>> page(@RequestParam(defaultValue = "1") int page,
+                                         @RequestParam(defaultValue = "10") int size,
+                                         ArticleQueryDTO query) {
+        return Result.ok(articleService.pageQuery(page, size, query));
+    }
+
+    @GetMapping("/{id}")
+    @RequirePerm("cms:article:list")
+    public Result<ArticleVO> detail(@PathVariable Long id) {
+        return Result.ok(articleService.getDetail(id));
+    }
+
+    @PostMapping
+    @RequirePerm("cms:article:write")
+    public Result<Long> create(@RequestBody @Valid ArticleSaveDTO dto) {
+        return Result.ok("文章草稿创建成功", articleService.create(dto));
+    }
+
+    @PutMapping("/{id}")
+    @RequirePerm("cms:article:write")
+    public Result<Void> update(@PathVariable Long id, @RequestBody @Valid ArticleSaveDTO dto) {
+        articleService.update(id, dto);
+        return Result.ok("文章修改成功", null);
+    }
+
+    @PostMapping("/{id}/submit")
+    @RequirePerm("cms:article:write")
+    public Result<Void> submitAudit(@PathVariable Long id) {
+        articleService.submitAudit(id);
+        return Result.ok("已提交审核", null);
+    }
+
+    @PostMapping("/{id}/audit")
+    @RequirePerm("cms:article:audit")
+    public Result<Void> audit(@PathVariable Long id, @RequestBody @Valid ArticleAuditDTO dto) {
+        articleService.audit(id, dto);
+        return Result.ok(Boolean.TRUE.equals(dto.getApproved()) ? "审核通过并已发布" : "已驳回", null);
+    }
+
+    @PostMapping("/{id}/offline")
+    @RequirePerm("cms:article:publish")
+    public Result<Void> offline(@PathVariable Long id) {
+        articleService.offline(id);
+        return Result.ok("文章已下架", null);
+    }
+
+    @DeleteMapping("/{id}")
+    @RequirePerm("cms:article:delete")
+    public Result<Void> delete(@PathVariable Long id) {
+        articleService.delete(id);
+        return Result.ok("文章已逻辑删除", null);
+    }
+}
