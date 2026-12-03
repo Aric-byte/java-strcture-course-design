@@ -8,6 +8,7 @@ import com.cms.dto.ArticleAuditDTO;
 import com.cms.dto.ArticleQueryDTO;
 import com.cms.dto.ArticleSaveDTO;
 import com.cms.dto.BatchIdsDTO;
+import com.cms.entity.CmsAuditRecord;
 import com.cms.service.ArticleService;
 import com.cms.vo.ArticleVO;
 import jakarta.validation.Valid;
@@ -21,6 +22,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /** 文章管理与审核流 RESTful 接口 */
 @RestController
@@ -73,6 +76,38 @@ public class ArticleController {
     public Result<Void> audit(@PathVariable Long id, @RequestBody @Valid ArticleAuditDTO dto) {
         articleService.audit(id, dto);
         return Result.ok(Boolean.TRUE.equals(dto.getApproved()) ? "审核通过并已发布" : "已驳回", null);
+    }
+
+    /**
+     * 初审：待审核 → 初审通过·待终审 / 已驳回。
+     *
+     * <p>为什么不复用 {@link #audit}？因为 v1.0 的审核是一步到位直接发布，
+     * 已经有前端调用方与回归用例依赖它的语义；两级流程用独立路径，彼此不打扰。</p>
+     */
+    @PostMapping("/{id}/first-audit")
+    @RequirePerm("cms:article:first_audit")
+    @OpLog(module = "ARTICLE", action = "文章初审")
+    public Result<Integer> firstAudit(@PathVariable Long id, @RequestBody @Valid ArticleAuditDTO dto) {
+        int status = articleService.firstAudit(id, dto);
+        String msg = Boolean.TRUE.equals(dto.getApproved()) ? "初审通过，等待终审" : "初审驳回";
+        return Result.ok(msg, status);
+    }
+
+    /** 终审：初审通过·待终审 → 已发布 / 已驳回 */
+    @PostMapping("/{id}/final-audit")
+    @RequirePerm("cms:article:final_audit")
+    @OpLog(module = "ARTICLE", action = "文章终审")
+    public Result<Integer> finalAudit(@PathVariable Long id, @RequestBody @Valid ArticleAuditDTO dto) {
+        int status = articleService.finalAudit(id, dto);
+        String msg = Boolean.TRUE.equals(dto.getApproved()) ? "终审通过，文章已发布" : "终审驳回";
+        return Result.ok(msg, status);
+    }
+
+    /** 审核流转记录（谁、什么时候、从什么状态改到什么状态、意见） */
+    @GetMapping("/{id}/audit-records")
+    @RequirePerm("cms:article:list")
+    public Result<List<CmsAuditRecord>> auditRecords(@PathVariable Long id) {
+        return Result.ok(articleService.listAuditRecords(id));
     }
 
     @PostMapping("/{id}/offline")

@@ -71,6 +71,10 @@ public class BatchAndOpsTest {
         admin.setPermissions(new HashSet<>(Arrays.asList(
                 "cms:article:list", "cms:article:write", "cms:article:publish",
                 "cms:article:delete", "sys:log:list")));
+        // v1.1 引入行级数据权限后，角色决定能看到谁的数据：管理员不追加 author_id 条件。
+        // 这里的用例断言的是「全量分页 + LEFT JOIN」，所以必须把 admin 角色显式带上，
+        // 否则会被当成普通用户而只看到自己名下的文章。
+        admin.setRoles(new HashSet<>(Arrays.asList("ADMIN")));
         SecurityContext.set(admin);
     }
 

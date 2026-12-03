@@ -87,4 +87,30 @@
         WHERE a.id = #{id} AND a.deleted = 0
     </select>
 
+    <!--
+      状态流转的 CAS 更新：WHERE 里带上 fromStatus，只有状态仍是「期望的前置状态」时才会更新成功。
+      这样两个审核员同时点「通过」时，第二个人的 UPDATE 影响行数为 0，Service 层据此返回 409，
+      而不是两人都返回成功、流程被改两次。
+
+      注意：这里不能用 MP 的 updateById，因为 updateById 的 WHERE 只有主键，做不到状态前置校验；
+      也正因为走的是自定义 XML，create_by/update_by 的自动填充不会生效，所以 update_time 显式写 NOW()。
+    -->
+    <update id="updateStatusWithCas">
+        UPDATE cms_article
+        SET status = #{toStatus},
+            update_time = NOW()
+        <if test="auditorId != null">
+            , auditor_id = #{auditorId}
+        </if>
+        <if test="auditRemark != null">
+            , audit_remark = #{auditRemark}
+        </if>
+        <if test="publishTime != null">
+            , publish_time = #{publishTime}
+        </if>
+        WHERE id = #{articleId}
+          AND status = #{fromStatus}
+          AND deleted = 0
+    </update>
+
 </mapper>

@@ -21,6 +21,8 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit4.SpringRunner;
 
 import javax.sql.DataSource;
+import java.util.Arrays;
+import java.util.HashSet;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -55,13 +57,28 @@ public class ArticleServiceTest {
 
     @Test
     public void pageQueryShouldJoinCategoryAndAuthor() {
-        ArticleQueryDTO q = new ArticleQueryDTO();
-        q.setOrderBy("viewCount_desc");
-        IPage<ArticleVO> page = articleService.pageQuery(1, 5, q);
-        assertTrue("至少应查到 3 篇种子文章", page.getTotal() >= 3);
-        ArticleVO first = page.getRecords().get(0);
-        assertNotNull("应由 LEFT JOIN 回填分类名", first.getCategoryName());
-        assertNotNull("应由 LEFT JOIN 回填作者名", first.getAuthorName());
+        // v1.1 起编辑角色只能检索自己名下的文章（行级数据权限），
+        // 本用例断言的是「全站分页 + LEFT JOIN 回填」，因此临时切到管理员身份，
+        // 否则种子数据里别人的文章会被过滤掉，断言与业务语义就不再对应了。
+        LoginUserVO admin = new LoginUserVO();
+        admin.setId(1L);
+        admin.setUsername("admin");
+        admin.setRoles(new HashSet<>(Arrays.asList("ADMIN")));
+        SecurityContext.set(admin);
+        try {
+            ArticleQueryDTO q = new ArticleQueryDTO();
+            q.setOrderBy("viewCount_desc");
+            IPage<ArticleVO> page = articleService.pageQuery(1, 5, q);
+            assertTrue("至少应查到 3 篇种子文章", page.getTotal() >= 3);
+            ArticleVO first = page.getRecords().get(0);
+            assertNotNull("应由 LEFT JOIN 回填分类名", first.getCategoryName());
+            assertNotNull("应由 LEFT JOIN 回填作者名", first.getAuthorName());
+        } finally {
+            LoginUserVO editor = new LoginUserVO();
+            editor.setId(2L);
+            editor.setUsername("editor1");
+            SecurityContext.set(editor);
+        }
     }
 
     @Test

@@ -5,16 +5,20 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cms.common.ArticleStatus;
+import com.cms.common.AuditActions;
 import com.cms.common.BusinessException;
+import com.cms.common.RoleCodes;
 import com.cms.common.SecurityContext;
 import com.cms.dto.ArticleAuditDTO;
 import com.cms.dto.ArticleQueryDTO;
 import com.cms.dto.ArticleSaveDTO;
 import com.cms.entity.CmsArticle;
+import com.cms.entity.CmsAuditRecord;
 import com.cms.entity.CmsCategory;
 import com.cms.mapper.CmsArticleMapper;
 import com.cms.mapper.CmsCategoryMapper;
 import com.cms.service.ArticleService;
+import com.cms.service.AuditService;
 import com.cms.util.XssUtil;
 import com.cms.vo.ArticleVO;
 import com.cms.vo.LoginUserVO;
@@ -24,9 +28,28 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
-/** 文章管理与状态审核流业务实现 */
+/**
+ * 文章管理与状态审核流业务实现。
+ *
+ * <p>两级审核的状态机（数字见 {@link ArticleStatus}）：</p>
+ * <pre>
+ *   DRAFT(0) ──submit──> PENDING(1) ──firstPass──> FINAL_PENDING(5) ──finalPass──> PUBLISHED(2)
+ *      ^                     │                             │
+ *      │                     └──firstReject──┐   ┌──finalReject──┘
+ *      └──────update────────── REJECTED(3) &lt;─┴──┘
+ * </pre>
+ *
+ * <p>两条工程约束：</p>
+ * <ol>
+ *   <li>所有状态变更都走 {@code updateStatusWithCas}（WHERE 带前置状态），
+ *       影响行数为 0 说明状态已被别人改过，统一抛 409，避免「两人都审核成功」；</li>
+ *   <li>状态变更与流转记录写在同一事务里（{@link AuditService#record}），
+ *       任何一步失败整体回滚，不会出现「状态变了但没留下审计记录」。</li>
+ * </ol>
+ */
 @Service
 public class ArticleServiceImpl implements ArticleService {
 
@@ -38,6 +61,9 @@ public class ArticleServiceImpl implements ArticleService {
     @Autowired
     private CmsCategoryMapper categoryMapper;
 
+    @Autowired
+    private AuditService auditService;
+
     @Override
     public IPage<ArticleVO> pageQuery(int page, int size, ArticleQueryDTO query) {
         if (page < 1) {
@@ -48,6 +74,13 @@ public class ArticleServiceImpl implements ArticleService {
         }
         ArticleQueryDTO q = query == null ? new ArticleQueryDTO() : query;
         checkOrderBy(q.getOrderBy());
+
+        // 双保险：即使数据权限拦截器因某种原因没生效（比如换了数据源/关掉了插件），
+        // 编辑角色也只能查到自己名下的文章，而不是看到全站草稿。
+        LoginUserVO current = SecurityContext.get();
+        if (isEditorOnly(current) && q.getAuthorId() == null) {
+            q.setAuthorId(current.getId());
+        }
         return articleMapper.selectArticlePage(new Page<>(page, size), q);
     }
 
@@ -102,13 +135,13 @@ public class ArticleServiceImpl implements ArticleService {
     @Transactional(rollbackFor = Exception.class)
     public void submitAudit(Long id) {
         CmsArticle exist = requireExistingArticle(id);
-        int st = exist.getStatus() == null ? -1 : exist.getStatus();
-        if (st != ArticleStatus.DRAFT && st != ArticleStatus.REJECTED) {
+        int from = exist.getStatus() == null ? -1 : exist.getStatus();
+        if (from != ArticleStatus.DRAFT && from != ArticleStatus.REJECTED) {
             throw new BusinessException(400, "仅草稿或已驳回状态的文章允许提交审核");
         }
-        exist.setStatus(ArticleStatus.PENDING);
-        exist.setAuditRemark(null);
-        articleMapper.updateById(exist);
+        // 提交时把上一轮的驳回意见清空（空串即清空），否则作者会看到过期的驳回原因
+        transition(id, from, ArticleStatus.PENDING, null, "", null);
+        auditService.record(id, AuditActions.SUBMIT, from, ArticleStatus.PENDING, null);
     }
 
     @Override
@@ -119,19 +152,61 @@ public class ArticleServiceImpl implements ArticleService {
         if (!Integer.valueOf(ArticleStatus.PENDING).equals(exist.getStatus())) {
             throw new BusinessException(400, "仅待审核状态的文章允许执行审核操作");
         }
-        exist.setAuditorId(auditor.getId());
-        if (Boolean.TRUE.equals(dto.getApproved())) {
-            exist.setStatus(ArticleStatus.PUBLISHED);
-            exist.setPublishTime(LocalDateTime.now());
-            exist.setAuditRemark(StringUtils.isBlank(dto.getRemark()) ? "审核通过" : dto.getRemark().trim());
-        } else {
-            if (StringUtils.isBlank(dto.getRemark())) {
-                throw new BusinessException(400, "审核驳回时必须填写驳回原因");
-            }
-            exist.setStatus(ArticleStatus.REJECTED);
-            exist.setAuditRemark(dto.getRemark().trim());
+        boolean approved = Boolean.TRUE.equals(dto.getApproved());
+        String remark = approved
+                ? (StringUtils.isBlank(dto.getRemark()) ? "审核通过" : dto.getRemark().trim())
+                : requireRejectRemark(dto);
+        int to = approved ? ArticleStatus.PUBLISHED : ArticleStatus.REJECTED;
+        transition(id, ArticleStatus.PENDING, to, auditor.getId(), remark,
+                approved ? LocalDateTime.now() : null);
+        auditService.record(id, approved ? AuditActions.AUDIT_PASS : AuditActions.AUDIT_REJECT,
+                ArticleStatus.PENDING, to, remark);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int firstAudit(Long id, ArticleAuditDTO dto) {
+        LoginUserVO auditor = requireLoginUser();
+        CmsArticle exist = requireExistingArticle(id);
+        if (!Integer.valueOf(ArticleStatus.PENDING).equals(exist.getStatus())) {
+            throw new BusinessException(400, "仅待审核状态的文章允许执行初审操作");
         }
-        articleMapper.updateById(exist);
+        boolean approved = Boolean.TRUE.equals(dto.getApproved());
+        String remark = approved
+                ? (StringUtils.isBlank(dto.getRemark()) ? "初审通过" : dto.getRemark().trim())
+                : requireRejectRemark(dto);
+        // 初审通过只是「过关」，并不发布，所以 publishTime 传 null
+        int to = approved ? ArticleStatus.FINAL_PENDING : ArticleStatus.REJECTED;
+        transition(id, ArticleStatus.PENDING, to, auditor.getId(), remark, null);
+        auditService.record(id, approved ? AuditActions.FIRST_PASS : AuditActions.FIRST_REJECT,
+                ArticleStatus.PENDING, to, remark);
+        return to;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int finalAudit(Long id, ArticleAuditDTO dto) {
+        LoginUserVO auditor = requireLoginUser();
+        CmsArticle exist = requireExistingArticle(id);
+        if (!Integer.valueOf(ArticleStatus.FINAL_PENDING).equals(exist.getStatus())) {
+            throw new BusinessException(400, "仅「初审通过·待终审」状态的文章允许执行终审操作");
+        }
+        boolean approved = Boolean.TRUE.equals(dto.getApproved());
+        String remark = approved
+                ? (StringUtils.isBlank(dto.getRemark()) ? "终审通过" : dto.getRemark().trim())
+                : requireRejectRemark(dto);
+        int to = approved ? ArticleStatus.PUBLISHED : ArticleStatus.REJECTED;
+        transition(id, ArticleStatus.FINAL_PENDING, to, auditor.getId(), remark,
+                approved ? LocalDateTime.now() : null);
+        auditService.record(id, approved ? AuditActions.FINAL_PASS : AuditActions.FINAL_REJECT,
+                ArticleStatus.FINAL_PENDING, to, remark);
+        return to;
+    }
+
+    @Override
+    public List<CmsAuditRecord> listAuditRecords(Long id) {
+        requireExistingArticle(id);
+        return auditService.listByArticle(id);
     }
 
     @Override
@@ -141,8 +216,11 @@ public class ArticleServiceImpl implements ArticleService {
         if (!Integer.valueOf(ArticleStatus.PUBLISHED).equals(exist.getStatus())) {
             throw new BusinessException(400, "仅已发布状态的文章允许下架");
         }
-        exist.setStatus(ArticleStatus.OFFLINE);
-        articleMapper.updateById(exist);
+        LoginUserVO operator = SecurityContext.get();
+        transition(id, ArticleStatus.PUBLISHED, ArticleStatus.OFFLINE,
+                operator == null ? null : operator.getId(), "下架", null);
+        auditService.record(id, AuditActions.OFFLINE, ArticleStatus.PUBLISHED,
+                ArticleStatus.OFFLINE, null);
     }
 
     @Override
@@ -204,6 +282,39 @@ public class ArticleServiceImpl implements ArticleService {
             throw new BusinessException(404, "所选文章均不存在，未删除任何数据");
         }
         return articleMapper.deleteBatchIds(distinctIds);
+    }
+
+    /**
+     * 执行一次带前置状态校验的流转。
+     *
+     * @throws BusinessException 影响行数为 0 时抛 409：说明状态已经不是期望的前置状态
+     *                           （并发审核、或别人先改了状态），让前端提示用户刷新
+     */
+    private void transition(Long articleId, int fromStatus, int toStatus, Long auditorId,
+                            String auditRemark, LocalDateTime publishTime) {
+        int affected = articleMapper.updateStatusWithCas(articleId, fromStatus, toStatus,
+                auditorId, auditRemark, publishTime);
+        if (affected == 0) {
+            throw new BusinessException(409, "文章状态已发生变化（可能已被其他审核员处理），请刷新后重试");
+        }
+    }
+
+    private String requireRejectRemark(ArticleAuditDTO dto) {
+        if (StringUtils.isBlank(dto.getRemark())) {
+            throw new BusinessException(400, "审核驳回时必须填写驳回原因");
+        }
+        return dto.getRemark().trim();
+    }
+
+    /** 只有编辑角色（且不是管理员/审核员）才需要强制看自己的文章 */
+    private boolean isEditorOnly(LoginUserVO user) {
+        if (user == null || user.getId() == null || user.getRoles() == null) {
+            return false;
+        }
+        Set<String> roles = user.getRoles();
+        return roles.contains(RoleCodes.EDITOR)
+                && !roles.contains(RoleCodes.ADMIN)
+                && !roles.contains(RoleCodes.AUDITOR);
     }
 
     private List<Long> requireNonEmptyIds(List<Long> ids) {
