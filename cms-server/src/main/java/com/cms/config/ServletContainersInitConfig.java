@@ -26,7 +26,9 @@ public class ServletContainersInitConfig extends AbstractAnnotationConfigDispatc
     protected Filter[] getServletFilters() {
         CharacterEncodingFilter filter = new CharacterEncodingFilter();
         filter.setEncoding("UTF-8");
-        filter.setForceEncoding(true);
+        // 仅强制请求编码为 UTF-8，避免触发 Tomcat DefaultServlet 在 Windows 下将 UTF-8 静态 HTML 按 GBK 二次转码
+        filter.setForceRequestEncoding(true);
+        filter.setForceResponseEncoding(false);
         return new Filter[]{filter};
     }
 }
