@@ -67,7 +67,7 @@
         SELECT a.id,
                a.title,
                a.summary,
-               a.content,
+               COALESCE(e.content_html, a.content) AS content,
                a.category_id   AS categoryId,
                c.name          AS categoryName,
                a.author_id     AS authorId,
@@ -81,6 +81,7 @@
                a.create_time   AS createTime,
                a.update_time   AS updateTime
         FROM cms_article a
+        LEFT JOIN cms_article_ext e ON e.article_id = a.id
         LEFT JOIN cms_category c ON c.id = a.category_id
         LEFT JOIN sys_user u     ON u.id = a.author_id
         LEFT JOIN sys_user au    ON au.id = a.auditor_id

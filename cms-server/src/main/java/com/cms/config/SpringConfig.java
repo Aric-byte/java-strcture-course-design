@@ -9,17 +9,21 @@ import com.baomidou.mybatisplus.extension.plugins.inner.BlockAttackInnerIntercep
 import com.baomidou.mybatisplus.extension.plugins.inner.DataPermissionInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 import com.baomidou.mybatisplus.extension.spring.MybatisSqlSessionFactoryBean;
+import com.cms.aspect.HistorySnapshotAspect;
+import com.cms.service.ArticleHistoryService;
 import org.apache.ibatis.logging.log4j.Log4jImpl;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.EnableAspectJAutoProxy;
 import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.PropertySource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 
@@ -43,6 +47,7 @@ import java.io.IOException;
 @PropertySource(value = "classpath:jdbc-local.properties", ignoreResourceNotFound = true)
 @MapperScan("com.cms.mapper")
 @EnableTransactionManagement
+@EnableAspectJAutoProxy(proxyTargetClass = true)
 public class SpringConfig {
 
     @Bean(initMethod = "init", destroyMethod = "close")
@@ -105,5 +110,15 @@ public class SpringConfig {
     @Bean
     public DataSourceTransactionManager transactionManager(DataSource ds) {
         return new DataSourceTransactionManager(ds);
+    }
+
+    /**
+     * 历史快照切面注册到根容器：它需要拦截 Service 层的 ArticleServiceImpl，
+     * 子容器（SpringMvcConfig）里的切面只能代理 Controller。
+     */
+    @Bean
+    public HistorySnapshotAspect historySnapshotAspect(ArticleHistoryService historyService,
+                                                       PlatformTransactionManager transactionManager) {
+        return new HistorySnapshotAspect(historyService, transactionManager);
     }
 }

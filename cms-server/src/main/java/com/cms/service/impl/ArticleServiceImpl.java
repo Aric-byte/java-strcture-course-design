@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cms.annotation.HistorySnapshot;
 import com.cms.common.ArticleStatus;
 import com.cms.common.AuditActions;
 import com.cms.common.BusinessException;
@@ -13,15 +14,19 @@ import com.cms.dto.ArticleAuditDTO;
 import com.cms.dto.ArticleQueryDTO;
 import com.cms.dto.ArticleSaveDTO;
 import com.cms.entity.CmsArticle;
+import com.cms.entity.CmsArticleExt;
 import com.cms.entity.CmsAuditRecord;
 import com.cms.entity.CmsCategory;
+import com.cms.mapper.CmsArticleExtMapper;
 import com.cms.mapper.CmsArticleMapper;
 import com.cms.mapper.CmsCategoryMapper;
 import com.cms.service.ArticleService;
 import com.cms.service.AuditService;
+import com.cms.util.SensitiveWordFilter;
 import com.cms.util.XssUtil;
 import com.cms.vo.ArticleVO;
 import com.cms.vo.LoginUserVO;
+import org.apache.log4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,16 +58,24 @@ import java.util.stream.Collectors;
 @Service
 public class ArticleServiceImpl implements ArticleService {
 
+    private static final Logger log = Logger.getLogger(ArticleServiceImpl.class);
+
     private static final int MAX_PAGE_SIZE = 100;
 
     @Autowired
     private CmsArticleMapper articleMapper;
 
     @Autowired
+    private CmsArticleExtMapper articleExtMapper;
+
+    @Autowired
     private CmsCategoryMapper categoryMapper;
 
     @Autowired
     private AuditService auditService;
+
+    @Autowired
+    private SensitiveWordFilter sensitiveWordFilter;
 
     @Override
     public IPage<ArticleVO> pageQuery(int page, int size, ArticleQueryDTO query) {
@@ -100,18 +113,25 @@ public class ArticleServiceImpl implements ArticleService {
         requireActiveCategory(dto.getCategoryId());
 
         CmsArticle article = new CmsArticle();
-        article.setTitle(XssUtil.clean(dto.getTitle()));
-        article.setSummary(XssUtil.clean(dto.getSummary()));
-        article.setContent(XssUtil.clean(dto.getContent()));
+        article.setTitle(cleanText(dto.getTitle()));
+        article.setSummary(cleanText(dto.getSummary()));
+        article.setContent(cleanText(dto.getContent()));
         article.setCategoryId(dto.getCategoryId());
         article.setAuthorId(current.getId());
         article.setStatus(ArticleStatus.DRAFT);
         article.setViewCount(0);
         articleMapper.insert(article);
+
+        // 正文垂直拆分：cms_article 保留 content 兼容旧数据，扩展表存一份完整正文
+        CmsArticleExt ext = new CmsArticleExt();
+        ext.setArticleId(article.getId());
+        ext.setContentHtml(article.getContent());
+        articleExtMapper.insert(ext);
         return article.getId();
     }
 
     @Override
+    @HistorySnapshot(reason = "编辑更新")
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, ArticleSaveDTO dto) {
         CmsArticle exist = requireExistingArticle(id);
@@ -120,21 +140,23 @@ public class ArticleServiceImpl implements ArticleService {
         }
         requireActiveCategory(dto.getCategoryId());
 
-        exist.setTitle(XssUtil.clean(dto.getTitle()));
-        exist.setSummary(XssUtil.clean(dto.getSummary()));
-        exist.setContent(XssUtil.clean(dto.getContent()));
+        exist.setTitle(cleanText(dto.getTitle()));
+        exist.setSummary(cleanText(dto.getSummary()));
+        exist.setContent(cleanText(dto.getContent()));
         exist.setCategoryId(dto.getCategoryId());
         if (Integer.valueOf(ArticleStatus.REJECTED).equals(exist.getStatus())
                 || Integer.valueOf(ArticleStatus.OFFLINE).equals(exist.getStatus())) {
             exist.setStatus(ArticleStatus.DRAFT);
         }
         articleMapper.updateById(exist);
+        upsertExt(id, exist.getContent());
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void submitAudit(Long id) {
         CmsArticle exist = requireExistingArticle(id);
+        checkSensitiveWords(exist);
         int from = exist.getStatus() == null ? -1 : exist.getStatus();
         if (from != ArticleStatus.DRAFT && from != ArticleStatus.REJECTED) {
             throw new BusinessException(400, "仅草稿或已驳回状态的文章允许提交审核");
@@ -354,6 +376,39 @@ public class ArticleServiceImpl implements ArticleService {
             throw new BusinessException(404, "文章不存在，ID：" + id);
         }
         return article;
+    }
+
+    /** XSS 清洗 + 敏感词替换（保存时自动替换，避免敏感内容直接入库） */
+    private String cleanText(String text) {
+        return sensitiveWordFilter.filter(XssUtil.clean(text));
+    }
+
+    /** 正文扩展表不存在则插入，存在则更新（兼容 v1.0 存量文章） */
+    private void upsertExt(Long articleId, String content) {
+        String safeContent = content == null ? "" : content;
+        CmsArticleExt ext = articleExtMapper.selectById(articleId);
+        if (ext == null) {
+            ext = new CmsArticleExt();
+            ext.setArticleId(articleId);
+            ext.setContentHtml(safeContent);
+            articleExtMapper.insert(ext);
+        } else {
+            ext.setContentHtml(safeContent);
+            articleExtMapper.updateById(ext);
+        }
+    }
+
+    /** 提交审核前做一次合规拦截：命中敏感词时返回具体词，便于作者修改 */
+    private void checkSensitiveWords(CmsArticle article) {
+        String text = (article.getTitle() == null ? "" : article.getTitle()) + " "
+                + (article.getSummary() == null ? "" : article.getSummary()) + " "
+                + (article.getContent() == null ? "" : article.getContent());
+        Set<String> matched = sensitiveWordFilter.findMatchedWords(text);
+        if (!matched.isEmpty()) {
+            log.warn("文章提交审核命中敏感词，articleId=" + article.getId() + ", words=" + matched);
+            throw new BusinessException(400,
+                    "内容包含敏感词：" + String.join("、", matched) + "，请修改后再提交审核");
+        }
     }
 
     private void requireActiveCategory(Long categoryId) {
