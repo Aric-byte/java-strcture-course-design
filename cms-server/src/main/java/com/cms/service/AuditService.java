@@ -16,7 +16,7 @@ public interface AuditService {
      * 记录一次状态流转。
      *
      * @param articleId  文章ID
-     * @param action     动作标识，见 {@link AuditActions}
+     * @param action     动作标识，见 {@link com.cms.common.AuditActions}
      * @param fromStatus 流转前状态
      * @param toStatus   流转后状态
      * @param remark     审核意见/驳回原因，可为空
