@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.cms.mapper.StatsMapper">
+
+    <select id="countByStatus" resultType="java.util.Map">
+        SELECT status, COUNT(*) AS cnt
+        FROM cms_article
+        WHERE deleted = 0
+        <if test="authorId != null">
+            AND author_id = #{authorId}
+        </if>
+        GROUP BY status
+    </select>
+
+    <select id="sumTotalViews" resultType="java.lang.Long">
+        SELECT COALESCE(SUM(view_count), 0)
+        FROM cms_article
+        WHERE deleted = 0
+    </select>
+
+    <select id="selectCategoryDistribution" resultType="java.util.Map">
+        SELECT c.id AS categoryId, c.name AS categoryName, COUNT(a.id) AS articleCount
+        FROM cms_category c
+        LEFT JOIN cms_article a ON a.category_id = c.id AND a.deleted = 0
+        WHERE c.deleted = 0 AND c.status = 1
+        GROUP BY c.id, c.name
+        ORDER BY articleCount DESC, c.id ASC
+    </select>
+
+    <select id="selectTopPublishedArticles" resultType="java.util.Map">
+        SELECT a.id, a.title, a.view_count AS viewCount, a.publish_time AS publishTime,
+               c.name AS categoryName, u.nickname AS authorName
+        FROM cms_article a
+        LEFT JOIN cms_category c ON c.id = a.category_id
+        LEFT JOIN sys_user u ON u.id = a.author_id
+        WHERE a.deleted = 0 AND a.status = 2
+        ORDER BY a.view_count DESC, a.publish_time DESC
+        LIMIT #{limit}
+    </select>
+
+    <update id="incrementArticleViewCount">
+        UPDATE cms_article
+        SET view_count = view_count + 1
+        WHERE id = #{id} AND deleted = 0 AND status = 2
+    </update>
+
+</mapper>

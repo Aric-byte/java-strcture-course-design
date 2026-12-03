@@ -1,6 +1,8 @@
 package com.cms.config;
 
 import jakarta.servlet.Filter;
+import jakarta.servlet.MultipartConfigElement;
+import jakarta.servlet.ServletRegistration;
 import org.springframework.web.filter.CharacterEncodingFilter;
 import org.springframework.web.servlet.support.AbstractAnnotationConfigDispatcherServletInitializer;
 
@@ -30,5 +32,12 @@ public class ServletContainersInitConfig extends AbstractAnnotationConfigDispatc
         filter.setForceRequestEncoding(true);
         filter.setForceResponseEncoding(false);
         return new Filter[]{filter};
+    }
+
+    @Override
+    protected void customizeRegistration(ServletRegistration.Dynamic registration) {
+        // 启用 Servlet 3+ 文件上传支持：单文件最大 20MB，总请求最大 50MB
+        registration.setMultipartConfig(
+                new MultipartConfigElement("", 20L * 1024 * 1024, 50L * 1024 * 1024, 1024 * 1024));
     }
 }

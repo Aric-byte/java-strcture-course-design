@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>企业级 CMS 内容门户</title>
+  <style>
+    :root {
+      --primary: #5645d4; --navy: #0a1530; --canvas: #ffffff; --surface: #f6f5f4;
+      --hairline: #e5e3df; --ink: #1a1a1a; --charcoal: #37352f; --steel: #787671;
+      --tint-lav: #e6e0f5; --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--canvas); color: var(--charcoal); line-height: 1.6; }
+    header { background: var(--navy); color: #fff; padding: 18px 24px; }
+    .wrap { max-width: 1020px; margin: 0 auto; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .hero { padding: 26px 0 8px; }
+    .hero h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.3px; }
+    .hero p { margin: 0; color: #a4a097; font-size: 14px; }
+    .main { max-width: 1020px; margin: 24px auto; padding: 0 20px 60px; display: grid; grid-template-columns: 220px 1fr; gap: 24px; }
+    @media (max-width: 760px) { .main { grid-template-columns: 1fr; } }
+    .cat-box { background: var(--surface); border: 1px solid var(--hairline); border-radius: 10px; padding: 14px; height: fit-content; }
+    .cat-btn { display: block; width: 100%; text-align: left; border: none; background: transparent; padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 13.5px; color: var(--charcoal); }
+    .cat-btn:hover, .cat-btn.active { background: var(--canvas); color: var(--primary); font-weight: 600; }
+    .card { border: 1px solid var(--hairline); border-radius: 10px; padding: 18px 20px; margin-bottom: 14px; cursor: pointer; transition: border-color .15s; }
+    .card:hover { border-color: var(--primary); }
+    .card h3 { margin: 0 0 6px; font-size: 17px; color: var(--ink); }
+    .meta { font-size: 12.5px; color: var(--steel); display: flex; gap: 14px; flex-wrap: wrap; }
+    .pill { background: var(--tint-lav); color: var(--primary); padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+    .search-row { display: flex; gap: 8px; margin-bottom: 16px; }
+    input { flex: 1; padding: 8px 12px; border: 1px solid var(--hairline); border-radius: 8px; font-size: 14px; }
+    button.primary { background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 8px 16px; cursor: pointer; font-weight: 600; }
+    .detail-box { border: 1px solid var(--hairline); border-radius: 12px; padding: 26px; }
+    .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; background: var(--surface); border: 1px solid var(--hairline); margin-right: 6px; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top-bar">
+      <div style="font-weight:700;font-size:15px">CMS 公开内容门户</div>
+      <a href="index.html" style="color:#d6b6f6;font-size:13px;text-decoration:none">进入管理工作台 →</a>
+    </div>
+    <div class="hero">
+      <h1>企业知识库与资讯门户</h1>
+      <p>仅展示经过审核并正式发布的内容 · 实时统计阅读量</p>
+    </div>
+  </div>
+</header>
+
+<div class="main">
+  <aside class="cat-box">
+    <div style="font-weight:600;font-size:13px;color:var(--steel);margin-bottom:8px">内容栏目</div>
+    <button class="cat-btn active" onclick="selectCat(null, this)">全部已发布</button>
+    <div id="catList"></div>
+  </aside>
+
+  <section>
+    <div class="search-row">
+      <input id="kw" placeholder="搜索已发布文章标题或摘要..." onkeydown="if(event.key==='Enter')loadList()" />
+      <button class="primary" onclick="loadList()">搜索</button>
+    </div>
+    <div id="listView"></div>
+    <div id="detailView" style="display:none"></div>
+  </section>
+</div>
+
+<script>
+const BASE = location.pathname.replace(/\/(portal\.html)?$/, '');
+let currentCat = null;
+
+async function api(path) {
+  const res = await fetch(BASE + path);
+  const d = await res.json();
+  if (d.code !== 200) throw new Error(d.message);
+  return d.data;
+}
+
+async function initCats() {
+  const tree = await api('/portal/categories');
+  const flat = [];
+  const walk = (ns, d) => ns.forEach(n => {
+    flat.push({ id: n.id, name: '　'.repeat(d) + n.name });
+    if (n.children) walk(n.children, d + 1);
+  });
+  walk(tree, 0);
+  catList.innerHTML = flat.map(c => `<button class="cat-btn" onclick="selectCat(${c.id}, this)">${c.name}</button>`).join('');
+}
+
+function selectCat(id, btn) {
+  currentCat = id;
+  document.querySelectorAll('.cat-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadList();
+}
+
+async function loadList() {
+  detailView.style.display = 'none';
+  listView.style.display = 'block';
+  const qs = new URLSearchParams({ page: 1, size: 20 });
+  if (currentCat) qs.set('categoryId', currentCat);
+  if (kw.value.trim()) qs.set('keyword', kw.value.trim());
+  const page = await api('/portal/articles?' + qs);
+  listView.innerHTML = (page.records || []).map(a => `
+    <div class="card" onclick="openDetail(${a.id})">
+      <div class="meta" style="margin-bottom:6px">
+        <span class="pill">${a.categoryName || '未分类'}</span>
+        <span>作者：${a.authorName || '-'}</span>
+        <span>发布：${a.publishTime || '-'}</span>
+        <span>👁 ${a.viewCount ?? 0}</span>
+      </div>
+      <h3>${a.title}</h3>
+      <div style="color:var(--steel);font-size:13.5px">${a.summary || ''}</div>
+    </div>`).join('') || '<div style="color:var(--steel)">暂无已发布文章</div>';
+}
+
+async function openDetail(id) {
+  const data = await api('/portal/articles/' + id);
+  const a = data.article;
+  listView.style.display = 'none';
+  detailView.style.display = 'block';
+  detailView.innerHTML = `
+    <div class="detail-box">
+      <button class="primary" style="margin-bottom:16px;padding:5px 12px;font-size:12.5px" onclick="loadList()">← 返回列表</button>
+      <h1 style="margin:0 0 10px;font-size:24px">${a.title}</h1>
+      <div class="meta" style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--hairline)">
+        <span class="pill">${a.categoryName || '未分类'}</span>
+        <span>作者：${a.authorName || '-'}</span>
+        <span>发布时间：${a.publishTime || '-'}</span>
+        <span>阅读量：${a.viewCount ?? 0}</span>
+      </div>
+      <div style="margin-bottom:16px">${(data.tags || []).map(t => `<span class="tag" style="border-color:${t.color};color:${t.color}"># ${t.name}</span>`).join('')}</div>
+      <div style="font-size:15px;line-height:1.8">${a.content || ''}</div>
+    </div>`;
+}
+
+initCats().then(loadList);
+</script>
+</body>
+</html>

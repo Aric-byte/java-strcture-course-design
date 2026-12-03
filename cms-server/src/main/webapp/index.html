@@ -3,249 +3,681 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>企业级 CMS 内容管理系统 · 控制台</title>
+  <title>企业级 CMS 内容工作台 · Workspace</title>
   <style>
-    :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; --border:#334155; }
-    * { box-sizing:border-box; }
-    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); }
-    header { display:flex; justify-content:space-between; align-items:center; padding:14px 24px; background:#0b1220; border-bottom:1px solid var(--border); }
-    header h1 { margin:0; font-size:18px; letter-spacing:.5px; }
-    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#1d4ed8; color:#fff; margin-left:8px; }
-    main { max-width:1200px; margin:20px auto; padding:0 16px 40px; display:grid; gap:16px; }
-    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; }
-    .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
-    input, select, textarea { background:#0f172a; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:8px 10px; font-size:14px; }
-    textarea { width:100%; min-height:70px; }
-    button { background:var(--accent); color:#0f172a; border:none; border-radius:6px; padding:8px 14px; font-weight:600; cursor:pointer; }
-    button.sec { background:#334155; color:var(--text); }
-    button.ok { background:var(--ok); color:#052e16; }
-    button.warn { background:var(--warn); color:#451a03; }
-    button.err { background:var(--err); color:#fff; }
-    table { width:100%; border-collapse:collapse; margin-top:10px; font-size:13px; }
-    th, td { border-bottom:1px solid var(--border); padding:8px; text-align:left; vertical-align:top; }
-    th { color:var(--muted); font-weight:600; }
-    .tabs { display:flex; gap:8px; }
-    .tabs button.active { outline:2px solid #fff; }
-    .hidden { display:none; }
-    #toast { position:fixed; right:20px; bottom:20px; padding:10px 16px; border-radius:8px; background:#1e293b; border:1px solid var(--accent); display:none; max-width:420px; }
-    .st { padding:2px 6px; border-radius:4px; font-size:12px; }
-    .st-0 { background:#475569; } .st-1 { background:#b45309; } .st-2 { background:#15803d; } .st-3 { background:#b91c1c; } .st-4 { background:#6b21a8; }
+    :root {
+      --primary: #5645d4; --primary-hover: #4534b3; --on-primary: #ffffff;
+      --link: #0075de; --canvas: #ffffff; --surface: #f6f5f4; --surface-soft: #fafaf9;
+      --hairline: #e5e3df; --hairline-strong: #c8c4be;
+      --ink: #1a1a1a; --charcoal: #37352f; --slate: #5d5b54; --steel: #787671;
+      --ok: #1aae39; --warn: #dd5b00; --err: #e03131;
+      --tint-lavender: #e6e0f5; --tint-mint: #d9f3e1; --tint-peach: #ffe8d4;
+      --tint-sky: #dcecfa; --tint-rose: #fde0ec; --tint-yellow: #fef7d6;
+      --radius: 10px; --shadow-sm: 0 1px 3px rgba(26,26,26,.06);
+      --font: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--font); background: var(--canvas); color: var(--charcoal); font-size: 14px; line-height: 1.5; }
+    .hidden { display: none !important; }
+    button { font-family: inherit; font-size: 13px; font-weight: 500; border-radius: 7px; padding: 7px 14px; cursor: pointer; border: 1px solid transparent; transition: all .15s ease; }
+    button.primary { background: var(--primary); color: var(--on-primary); }
+    button.primary:hover { background: var(--primary-hover); }
+    button.ghost { background: var(--canvas); color: var(--charcoal); border-color: var(--hairline); }
+    button.ghost:hover { background: var(--surface); }
+    button.ok { background: var(--tint-mint); color: #106b24; border-color: #b7e4c7; }
+    button.warn { background: var(--tint-peach); color: #8c3900; border-color: #f8cba6; }
+    button.err { background: var(--tint-rose); color: #9c1c4e; border-color: #f5b8d0; }
+    button.sm { padding: 4px 10px; font-size: 12px; }
+    input, select, textarea { font-family: inherit; font-size: 13.5px; color: var(--ink); background: var(--canvas); border: 1px solid var(--hairline); border-radius: 7px; padding: 7px 10px; outline: none; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(86,69,212,.12); }
+    textarea { width: 100%; min-height: 110px; resize: vertical; }
+
+    /* Login View - Gemini Aurora Thinking Effect (Fast & Mouse-Reactive) */
+    .login-wrap { position: relative; min-height: 100vh; display: grid; place-items: center; background: #070f24; overflow: hidden; padding: 24px; perspective: 1100px; }
+    .login-wrap::before, .login-wrap::after {
+      content: ""; position: absolute; width: 640px; height: 640px; border-radius: 50%;
+      filter: blur(88px); opacity: .55; pointer-events: none; will-change: transform;
+    }
+    .login-wrap::before {
+      background: radial-gradient(circle at 30% 30%, #4285f4, #9b72cb 50%, transparent 75%);
+      top: -180px; left: -120px; animation: auroraDriftA 4.2s ease-in-out infinite alternate;
+    }
+    .login-wrap::after {
+      background: radial-gradient(circle at 70% 70%, #d96570, #5645d4 52%, transparent 75%);
+      bottom: -180px; right: -120px; animation: auroraDriftB 4.8s ease-in-out infinite alternate;
+    }
+    .login-spotlight {
+      position: absolute; inset: 0; pointer-events: none; z-index: 0;
+      background: radial-gradient(230px circle at var(--mx, 50%) var(--my, 50%), rgba(66,133,244,.38), rgba(155,114,203,.20) 40%, rgba(217,101,112,.08) 65%, transparent 80%);
+      transition: background .08s linear;
+    }
+    @keyframes auroraDriftA { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(160px, 105px) scale(1.22); } }
+    @keyframes auroraDriftB { 0% { transform: translate(0, 0) scale(1.05); } 100% { transform: translate(-150px, -95px) scale(1.25); } }
+    @keyframes geminiFlow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+    @keyframes sparklePulse { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.16) rotate(18deg); } }
+
+    .login-glow-box {
+      position: relative; z-index: 1; width: 100%; max-width: 456px; padding: 2.5px; border-radius: 16px;
+      background: linear-gradient(120deg, #4285f4, #9b72cb, #d96570, #5645d4, #4285f4);
+      background-size: 300% 300%; animation: geminiFlow 2.2s ease infinite;
+      box-shadow: 0 22px 60px rgba(7,15,36,.58), 0 0 46px rgba(155,114,203,.38);
+      transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateZ(0);
+      transition: transform .14s ease-out, box-shadow .2s ease;
+    }
+    .login-glow-box:hover { box-shadow: 0 28px 72px rgba(7,15,36,.68), 0 0 64px rgba(66,133,244,.48); }
+    .login-card {
+      position: relative; width: 100%; background: rgba(255,255,255,.96); backdrop-filter: blur(14px); border-radius: 14px; padding: 30px 28px;
+      background-image: radial-gradient(160px circle at var(--cx, 50%) var(--cy, 20%), rgba(155,114,203,.10), transparent 70%);
+    }
+    .login-brand { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .brand-dot {
+      width: 36px; height: 36px; border-radius: 10px; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 16px;
+      background: linear-gradient(135deg, #4285f4, #9b72cb, #d96570); background-size: 200% 200%; animation: geminiFlow 1.8s ease infinite;
+    }
+    .brand-sparkle { width: 20px; height: 20px; animation: sparklePulse 1.8s ease-in-out infinite; }
+    .login-sub { color: var(--steel); font-size: 13px; margin: 0 0 20px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12.5px; font-weight: 500; color: var(--slate); margin-bottom: 5px; }
+    .field input { width: 100%; }
+    .login-cta {
+      flex: 1; color: #fff; border: none; font-weight: 600;
+      background: linear-gradient(120deg, #5645d4, #9b72cb, #4285f4); background-size: 220% 220%; animation: geminiFlow 2s ease infinite;
+    }
+    .login-cta:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .quick-roles { display: flex; gap: 6px; flex-wrap: nowrap; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hairline); }
+
+    /* Workspace Shell */
+    .shell { display: flex; min-height: 100vh; }
+    .sidebar { width: 236px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--hairline); display: flex; flex-direction: column; padding: 16px 12px; }
+    .sb-brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px 14px; border-bottom: 1px solid var(--hairline); margin-bottom: 12px; }
+    .sb-title { font-weight: 600; font-size: 14.5px; color: var(--ink); }
+    .sb-ver { font-size: 11px; color: var(--steel); }
+    .nav-item { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: 7px; color: var(--slate); cursor: pointer; font-weight: 500; margin-bottom: 2px; border: none; background: transparent; width: 100%; text-align: left; }
+    .nav-item:hover { background: rgba(55,53,47,.06); color: var(--ink); }
+    .nav-item.active { background: var(--canvas); color: var(--primary); box-shadow: var(--shadow-sm); border: 1px solid var(--hairline); }
+    .sb-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--hairline); }
+    .user-pill { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px; background: var(--canvas); border: 1px solid var(--hairline); border-radius: 8px; }
+    .role-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--tint-lavender); color: var(--primary); }
+
+    .main { flex: 1; min-width: 0; background: var(--canvas); display: flex; flex-direction: column; }
+    .topbar { height: 54px; border-bottom: 1px solid var(--hairline); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; background: var(--canvas); position: sticky; top: 0; z-index: 10; }
+    .topbar h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); }
+    .content { padding: 22px 24px 40px; max-width: 1220px; width: 100%; }
+
+    /* Cards & Grids */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 14px; margin-bottom: 20px; }
+    .kpi { border-radius: var(--radius); padding: 16px; border: 1px solid var(--hairline); }
+    .kpi-label { font-size: 12px; color: var(--slate); font-weight: 500; }
+    .kpi-val { font-size: 26px; font-weight: 700; color: var(--ink); margin-top: 4px; }
+    .t-lav { background: var(--tint-lavender); } .t-mint { background: var(--tint-mint); }
+    .t-peach { background: var(--tint-peach); } .t-sky { background: var(--tint-sky); }
+    .t-yel { background: var(--tint-yellow); }
+
+    .panel { background: var(--canvas); border: 1px solid var(--hairline); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+    .panel-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
+    .panel-hd h3 { margin: 0; font-size: 14.5px; font-weight: 600; color: var(--ink); }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .split-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 860px) { .split-2 { grid-template-columns: 1fr; } .sidebar { width: 196px; } }
+
+    /* Table */
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; color: var(--steel); font-weight: 500; padding: 9px 10px; border-bottom: 1px solid var(--hairline); background: var(--surface-soft); }
+    td { padding: 10px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
+    tr:hover td { background: var(--surface-soft); }
+    .st { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+    .st-0 { background: #f0eeec; color: var(--slate); }
+    .st-1 { background: var(--tint-yellow); color: #9a5b00; }
+    .st-2 { background: var(--tint-mint); color: #106b24; }
+    .st-3 { background: var(--tint-rose); color: #9c1c4e; }
+    .st-4 { background: var(--tint-lavender); color: var(--primary); }
+
+    /* Media & Tag Grids */
+    .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+    .media-card { border: 1px solid var(--hairline); border-radius: 9px; overflow: hidden; background: var(--surface-soft); }
+    .media-thumb { height: 112px; background: #ede9e4; display: grid; place-items: center; overflow: hidden; font-size: 12px; color: var(--steel); }
+    .media-thumb img { width: 100%; height: 100%; object-fit: cover; }
+    .media-meta { padding: 8px 10px; font-size: 12px; }
+    .tag-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; border: 1px solid var(--hairline); background: var(--surface-soft); }
+    .tag-dot { width: 8px; height: 8px; border-radius: 50%; }
+    .bar-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 13px; }
+    .bar-track { flex: 1; height: 8px; background: var(--surface); border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--primary); border-radius: 999px; }
+
+    /* Modal */
+    .modal-mask { position: fixed; inset: 0; background: rgba(10,21,48,.42); display: grid; place-items: center; z-index: 50; padding: 16px; }
+    .modal { width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto; background: var(--canvas); border-radius: 12px; padding: 22px; border: 1px solid var(--hairline); box-shadow: 0 24px 48px rgba(10,21,48,.22); }
+    #toast { position: fixed; right: 20px; bottom: 20px; padding: 10px 16px; border-radius: 9px; background: var(--ink); color: #fff; font-size: 13px; display: none; z-index: 99; box-shadow: 0 10px 24px rgba(0,0,0,.2); }
   </style>
 </head>
 <body>
-<header>
-  <div><h1>企业级 CMS 内容管理系统 <span class="badge">v1.0.0 · SSM + MP 3.5</span></h1></div>
-  <div id="userBox" class="row">
-    <span id="userInfo" style="color:var(--muted)">未登录</span>
-    <button class="sec hidden" id="logoutBtn" onclick="logout()">退出</button>
+
+<section id="loginView" class="login-wrap">
+  <div class="login-spotlight"></div>
+  <div class="login-glow-box" id="loginGlowBox">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-dot">
+          <svg class="brand-sparkle" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z"/>
+          </svg>
+        </div>
+        <div>
+          <div style="font-weight:700;font-size:17px;color:var(--ink)">企业级 CMS 内容工作台</div>
+          <div style="font-size:12px;color:var(--steel)">Spring 6 · MyBatis-Plus 3.5 · Tomcat 11</div>
+        </div>
+      </div>
+      <p class="login-sub">请使用团队账号登录，或一键填入演示账号体验不同角色权限。</p>
+      <div class="field"><label>用户名</label><input id="username" value="admin" /></div>
+      <div class="field"><label>密码</label><input id="password" type="password" value="123456" /></div>
+      <div class="row" style="justify-content:space-between">
+        <button class="login-cta" onclick="login()">登录工作台</button>
+        <a href="portal.html" target="_blank" style="text-decoration:none"><button type="button" class="ghost">公开门户 →</button></a>
+      </div>
+      <div class="quick-roles">
+        <span style="font-size:12px;color:var(--steel);white-space:nowrap">快捷填充：</span>
+        <button class="ghost sm" onclick="quickFill('admin')">admin (管理)</button>
+        <button class="ghost sm" onclick="quickFill('editor1')">editor1 (编辑)</button>
+        <button class="ghost sm" onclick="quickFill('auditor1')">auditor1 (审核)</button>
+      </div>
+    </div>
   </div>
-</header>
+</section>
 
-<main>
-  <section class="card" id="loginCard">
-    <h3 style="margin-top:0">账号登录（演示密码均为 <code>123456</code>）</h3>
-    <div class="row">
-      <input id="username" value="admin" placeholder="用户名" />
-      <input id="password" type="password" value="123456" placeholder="密码" />
-      <button onclick="login()">登录</button>
-      <button class="sec" onclick="quickFill('admin')">填 admin</button>
-      <button class="sec" onclick="quickFill('editor1')">填 editor1</button>
-      <button class="sec" onclick="quickFill('auditor1')">填 auditor1</button>
-    </div>
-  </section>
-
-  <section class="card hidden" id="navCard">
-    <div class="tabs">
-      <button id="tab-articles" class="active" onclick="showTab('articles')">文章管理与审核</button>
-      <button id="tab-categories" class="sec" onclick="showTab('categories')">多级分类树</button>
-      <button id="tab-users" class="sec" onclick="showTab('users')">用户与 RBAC</button>
-      <button id="tab-logs" class="sec" onclick="showTab('logs')">操作审计日志</button>
-    </div>
-  </section>
-
-  <section class="card hidden" id="pane-articles">
-    <div class="row" style="justify-content:space-between">
-      <div class="row">
-        <input id="artKw" placeholder="搜索标题/摘要" />
-        <select id="artStatus">
-          <option value="">全部状态</option>
-          <option value="0">0 草稿</option><option value="1">1 待审核</option>
-          <option value="2">2 已发布</option><option value="3">3 已驳回</option><option value="4">4 已下架</option>
-        </select>
-        <button onclick="loadArticles()">查询</button>
+<section id="appView" class="shell hidden">
+  <aside class="sidebar">
+    <div class="sb-brand">
+      <div class="brand-dot" style="width:28px;height:28px;font-size:13px">C</div>
+      <div>
+        <div class="sb-title">CMS Workspace</div>
+        <div class="sb-ver">v1.1 · Notion UI</div>
       </div>
-      <button class="ok" onclick="toggleCreateArt()">+ 新建草稿</button>
     </div>
-    <div id="createArtBox" class="hidden" style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px">
-      <div class="row">
-        <input id="newTitle" placeholder="文章标题" style="flex:1" />
-        <input id="newCatId" value="3" placeholder="分类ID" style="width:90px" />
-        <input id="newSummary" placeholder="摘要" style="flex:1" />
+    <button class="nav-item active" data-tab="dashboard" onclick="switchTab('dashboard', '工作台概览')">📊 工作台概览</button>
+    <button class="nav-item" data-tab="articles" onclick="switchTab('articles', '文章管理与审核')">📝 文章管理与审核</button>
+    <button class="nav-item" data-tab="categories" onclick="switchTab('categories', '多级内容分类')">🗂️ 多级内容分类</button>
+    <button class="nav-item" data-tab="media" onclick="switchTab('media', '媒体素材库')">🖼️ 媒体素材库</button>
+    <button class="nav-item" data-tab="tags" onclick="switchTab('tags', '内容标签管理')">🏷️ 内容标签管理</button>
+    <button class="nav-item" data-tab="users" onclick="switchTab('users', '用户与角色权限')">👥 用户与权限</button>
+    <button class="nav-item" data-tab="logs" onclick="switchTab('logs', '操作审计日志')">🧾 操作审计日志</button>
+    <div style="margin:8px 0;border-top:1px solid var(--hairline)"></div>
+    <a href="portal.html" target="_blank" style="text-decoration:none"><button class="nav-item" type="button">🌐 打开公开门户 ↗</button></a>
+    <div class="sb-footer">
+      <div class="user-pill">
+        <div>
+          <div id="sbUserName" style="font-weight:600;font-size:13px">-</div>
+          <span id="sbUserRole" class="role-badge">-</span>
+        </div>
+        <button class="ghost sm" onclick="logout()">退出</button>
       </div>
-      <div style="margin-top:8px"><textarea id="newContent" placeholder="文章正文（支持 HTML，自动 XSS 清洗）">&lt;p&gt;演示文章正文内容&lt;/p&gt;</textarea></div>
-      <div style="margin-top:8px"><button class="ok" onclick="createArticle()">保存草稿</button></div>
     </div>
-    <table>
-      <thead><tr><th>ID</th><th>标题</th><th>分类</th><th>作者</th><th>状态</th><th>审核人/意见</th><th>操作</th></tr></thead>
-      <tbody id="artTbody"></tbody>
-    </table>
-  </section>
+  </aside>
 
-  <section class="card hidden" id="pane-categories">
-    <div class="row">
-      <input id="catParentId" value="0" style="width:80px" placeholder="父ID" />
-      <input id="catName" placeholder="新分类名称" />
-      <input id="catSort" value="10" style="width:80px" placeholder="排序" />
-      <button class="ok" onclick="createCategory()">新增分类</button>
-      <button class="sec" onclick="loadCategories()">刷新</button>
+  <main class="main">
+    <header class="topbar">
+      <h2 id="pageTitle">工作台概览</h2>
+      <div class="row">
+        <button class="primary sm" onclick="openArticleModal()">+ 新建文章</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <!-- Dashboard -->
+      <div id="tab-dashboard">
+        <div id="kpiGrid" class="kpi-grid"></div>
+        <div class="split-2">
+          <div class="panel">
+            <div class="panel-hd"><h3>分类内容分布</h3></div>
+            <div id="catDistBox"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-hd"><h3>已发布热门文章 Top 5</h3></div>
+            <div id="topArtBox"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Articles -->
+      <div id="tab-articles" class="hidden">
+        <div class="panel">
+          <div class="panel-hd">
+            <div class="row">
+              <input id="qKw" placeholder="搜索文章标题/摘要" style="width:200px" />
+              <select id="qStatus">
+                <option value="">全部状态</option>
+                <option value="0">草稿</option>
+                <option value="1">待审核</option>
+                <option value="2">已发布</option>
+                <option value="3">已驳回</option>
+                <option value="4">已下架</option>
+              </select>
+              <select id="qOrder">
+                <option value="id_desc">最新创建</option>
+                <option value="viewCount_desc">浏览量降序</option>
+                <option value="publishTime_desc">发布时间降序</option>
+              </select>
+              <button class="primary sm" onclick="loadArticles()">检索</button>
+            </div>
+            <div class="row">
+              <button class="ok sm" onclick="batchOp('publish')">批量发布</button>
+              <button class="warn sm" onclick="batchOp('offline')">批量下架</button>
+              <button class="err sm" onclick="batchOp('delete')">批量删除</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr><th style="width:32px"><input type="checkbox" onclick="toggleAll(this)" /></th><th>ID</th><th>标题</th><th>分类</th><th>作者</th><th>状态</th><th>浏览</th><th>操作</th></tr></thead>
+              <tbody id="artBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Categories -->
+      <div id="tab-categories" class="hidden">
+        <div class="panel">
+          <div class="panel-hd">
+            <h3>新增分类</h3>
+          </div>
+          <div class="row">
+            <input id="catName" placeholder="分类名称" />
+            <input id="catPid" type="number" value="0" style="width:110px" placeholder="父ID(0顶级)" />
+            <input id="catSort" type="number" value="1" style="width:90px" placeholder="排序" />
+            <button class="primary sm" onclick="createCategory()">创建分类</button>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel-hd"><h3>多级分类树</h3><button class="ghost sm" onclick="loadCategories()">刷新</button></div>
+          <div id="catTreeBox"></div>
+        </div>
+      </div>
+
+      <!-- Media -->
+      <div id="tab-media" class="hidden">
+        <div class="panel">
+          <div class="panel-hd">
+            <h3>上传素材（支持图片/PDF/文档，最大 10MB）</h3>
+            <div class="row">
+              <input id="mediaFile" type="file" />
+              <button class="primary sm" onclick="uploadMedia()">上传入库</button>
+            </div>
+          </div>
+          <div id="mediaGrid" class="media-grid"></div>
+        </div>
+      </div>
+
+      <!-- Tags -->
+      <div id="tab-tags" class="hidden">
+        <div class="panel">
+          <div class="panel-hd">
+            <h3>内容标签库</h3>
+            <div class="row">
+              <input id="tagName" placeholder="新标签名称" />
+              <input id="tagColor" type="color" value="#5645d4" style="width:48px;padding:2px;height:34px" />
+              <button class="primary sm" onclick="createTag()">新增标签</button>
+            </div>
+          </div>
+          <div id="tagListBox" class="row" style="gap:10px"></div>
+        </div>
+      </div>
+
+      <!-- Users -->
+      <div id="tab-users" class="hidden">
+        <div class="panel">
+          <div class="panel-hd"><h3>系统用户与角色</h3><button class="ghost sm" onclick="loadUsers()">刷新</button></div>
+          <table>
+            <thead><tr><th>ID</th><th>账号</th><th>昵称</th><th>邮箱</th><th>状态</th><th>角色</th></tr></thead>
+            <tbody id="userBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Logs -->
+      <div id="tab-logs" class="hidden">
+        <div class="panel">
+          <div class="panel-hd"><h3>@OpLog 操作审计日志（密码自动脱敏）</h3><button class="ghost sm" onclick="loadLogs()">刷新</button></div>
+          <table>
+            <thead><tr><th>ID</th><th>操作人</th><th>模块</th><th>动作</th><th>请求 URI</th><th>耗时</th><th>结果</th><th>时间</th></tr></thead>
+            <tbody id="logBody"></tbody>
+          </table>
+        </div>
+      </div>
     </div>
-    <pre id="catTreePre" style="margin-top:12px;background:#0f172a;padding:12px;border-radius:8px;overflow:auto"></pre>
-  </section>
+  </main>
+</section>
 
-  <section class="card hidden" id="pane-users">
-    <button class="sec" onclick="loadUsers()">刷新用户列表</button>
-    <table>
-      <thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>邮箱</th><th>角色</th><th>状态</th></tr></thead>
-      <tbody id="userTbody"></tbody>
-    </table>
-  </section>
+<!-- Article Editor Modal -->
+<div id="artModal" class="modal-mask hidden">
+  <div class="modal">
+    <div class="panel-hd"><h3 id="modalTitle">新建文章</h3><button class="ghost sm" onclick="closeArtModal()">✕</button></div>
+    <input type="hidden" id="editArtId" />
+    <div class="field"><label>文章标题</label><input id="aTitle" placeholder="输入清晰的文章标题" /></div>
+    <div class="split-2">
+      <div class="field"><label>所属分类</label><select id="aCatId" style="width:100%"></select></div>
+      <div class="field"><label>绑定标签（可多选）</label><select id="aTagIds" multiple style="width:100%;height:70px"></select></div>
+    </div>
+    <div class="field"><label>摘要</label><input id="aSummary" placeholder="一句话概括核心内容" /></div>
+    <div class="field"><label>正文内容（HTML / 纯文本，入库自动做 XSS 清洗）</label><textarea id="aContent"></textarea></div>
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button class="ghost" onclick="closeArtModal()">取消</button>
+      <button class="primary" onclick="saveArticle()">保存草稿</button>
+    </div>
+  </div>
+</div>
 
-  <section class="card hidden" id="pane-logs">
-    <button class="sec" onclick="loadLogs()">刷新操作日志</button>
-    <table>
-      <thead><tr><th>ID</th><th>操作人</th><th>模块</th><th>动作</th><th>URI</th><th>耗时</th><th>结果</th><th>时间</th></tr></thead>
-      <tbody id="logTbody"></tbody>
-    </table>
-  </section>
-</main>
 <div id="toast"></div>
 
 <script>
-const BASE = location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '');
-const STATUS_NAME = {0:'草稿',1:'待审核',2:'已发布',3:'已驳回',4:'已下架'};
-function toast(msg, err) {
+const BASE = location.pathname.replace(/\/(index\.html)?$/, '');
+const ST_NAME = ['草稿', '待审核', '已发布', '已驳回', '已下架'];
+let flatCategories = [], allTags = [];
+
+function toast(msg, isErr) {
   const el = document.getElementById('toast');
   el.textContent = msg;
-  el.style.borderColor = err ? '#ef4444' : '#38bdf8';
+  el.style.background = isErr ? '#e03131' : '#1a1a1a';
   el.style.display = 'block';
-  setTimeout(() => el.style.display = 'none', 3200);
+  clearTimeout(window._t);
+  window._t = setTimeout(() => el.style.display = 'none', 2800);
 }
+
 async function api(path, opt = {}) {
-  const res = await fetch(BASE + path, {
-    credentials: 'include',
-    headers: {'Content-Type': 'application/json', ...(opt.headers || {})},
-    ...opt
-  });
-  const data = await res.json();
-  if (!res.ok || data.code !== 200) throw new Error((data && data.message) || ('HTTP ' + res.status));
-  return data;
+  const isForm = opt.body instanceof FormData;
+  const headers = isForm ? {} : { 'Content-Type': 'application/json' };
+  const res = await fetch(BASE + path, { credentials: 'include', headers, ...opt });
+  const data = await res.json().catch(() => ({ code: res.status, message: '请求失败' }));
+  if (!res.ok || data.code !== 200) throw new Error(data.message || ('HTTP ' + res.status));
+  return data.data;
 }
-function quickFill(u) { document.getElementById('username').value = u; document.getElementById('password').value = '123456'; }
+
+function quickFill(u) {
+  document.getElementById('username').value = u;
+  document.getElementById('password').value = '123456';
+}
+
 async function login() {
   try {
-    const res = await api('/auth/login', {
-      method:'POST',
-      body: JSON.stringify({username: username.value, password: password.value})
+    const user = await api('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: username.value, password: password.value })
     });
-    onLoggedIn(res.data);
-    toast('登录成功：' + res.data.nickname);
+    enterApp(user);
+    toast('登录成功');
   } catch (e) { toast(e.message, true); }
 }
+
 async function logout() {
-  await api('/auth/logout', {method:'POST'}).catch(()=>{});
-  location.reload();
+  await api('/auth/logout', { method: 'POST' }).catch(() => {});
+  appView.classList.add('hidden');
+  loginView.classList.remove('hidden');
 }
-function onLoggedIn(u) {
-  document.getElementById('userInfo').textContent = u.nickname + ' (' + u.username + ') · 角色: ' + (u.roles||[]).join(',');
-  document.getElementById('logoutBtn').classList.remove('hidden');
-  document.getElementById('loginCard').classList.add('hidden');
-  document.getElementById('navCard').classList.remove('hidden');
-  showTab('articles');
+
+function enterApp(user) {
+  loginView.classList.add('hidden');
+  appView.classList.remove('hidden');
+  sbUserName.textContent = user.nickname || user.username;
+  sbUserRole.textContent = (user.roles || []).join(', ') || 'USER';
+  loadDashboard();
+  loadCategories();
+  loadTags();
 }
-function showTab(name) {
-  ['articles','categories','users','logs'].forEach(t => {
-    document.getElementById('pane-' + t).classList.toggle('hidden', t !== name);
-    const btn = document.getElementById('tab-' + t);
-    btn.className = t === name ? 'active' : 'sec';
+
+function switchTab(tab, title) {
+  pageTitle.textContent = title;
+  document.querySelectorAll('.nav-item[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  ['dashboard','articles','categories','media','tags','users','logs'].forEach(t => {
+    document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
   });
-  if (name === 'articles') loadArticles();
-  if (name === 'categories') loadCategories();
-  if (name === 'users') loadUsers();
-  if (name === 'logs') loadLogs();
+  if (tab === 'dashboard') loadDashboard();
+  if (tab === 'articles') loadArticles();
+  if (tab === 'categories') loadCategories();
+  if (tab === 'media') loadMedia();
+  if (tab === 'tags') loadTags();
+  if (tab === 'users') loadUsers();
+  if (tab === 'logs') loadLogs();
 }
-function toggleCreateArt() { document.getElementById('createArtBox').classList.toggle('hidden'); }
+
+async function loadDashboard() {
+  try {
+    const d = await api('/stats/dashboard');
+    kpiGrid.innerHTML = [
+      ['文章总数', d.totalArticles, 't-lav'],
+      ['已发布', d.publishedCount, 't-mint'],
+      ['待审核', d.pendingCount, 't-yel'],
+      ['我的草稿', d.myDraftCount ?? 0, 't-peach'],
+      ['总阅读量', d.totalViews, 't-sky']
+    ].map(([l, v, c]) => `<div class="kpi ${c}"><div class="kpi-label">${l}</div><div class="kpi-val">${v}</div></div>`).join('');
+
+    const maxCnt = Math.max(1, ...(d.categoryDistribution || []).map(x => Number(x.articleCount || 0)));
+    catDistBox.innerHTML = (d.categoryDistribution || []).map(x => `
+      <div class="bar-row">
+        <span style="width:110px">${x.categoryName}</span>
+        <div class="bar-track"><div class="bar-fill" style="width:${(x.articleCount / maxCnt) * 100}%"></div></div>
+        <span style="width:36px;text-align:right;font-weight:600">${x.articleCount}</span>
+      </div>`).join('') || '<span style="color:var(--steel)">暂无数据</span>';
+
+    topArtBox.innerHTML = (d.topArticles || []).map((a, i) => `
+      <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--hairline)">
+        <span><b>#${i+1}</b> ${a.title}</span>
+        <span style="color:var(--steel)">👁 ${a.viewCount}</span>
+      </div>`).join('') || '<span style="color:var(--steel)">暂无已发布文章</span>';
+  } catch (e) { toast(e.message, true); }
+}
+
 async function loadArticles() {
   try {
-    const p = new URLSearchParams({page:1, size:20});
-    if (artKw.value) p.set('keyword', artKw.value);
-    if (artStatus.value !== '') p.set('status', artStatus.value);
-    const res = await api('/articles?' + p.toString());
-    artTbody.innerHTML = (res.data.records || []).map(a => `
+    const qs = new URLSearchParams({ page: 1, size: 20, orderBy: qOrder.value });
+    if (qKw.value.trim()) qs.set('keyword', qKw.value.trim());
+    if (qStatus.value !== '') qs.set('status', qStatus.value);
+    const page = await api('/articles?' + qs);
+    artBody.innerHTML = (page.records || []).map(a => `
       <tr>
+        <td><input type="checkbox" class="art-ck" value="${a.id}" /></td>
         <td>${a.id}</td>
-        <td><b>${a.title}</b><div style="color:var(--muted);font-size:12px">${a.summary||''}</div></td>
-        <td>${a.categoryName||a.categoryId}</td>
-        <td>${a.authorName||a.authorId}</td>
-        <td><span class="st st-${a.status}">${STATUS_NAME[a.status]||a.status}</span></td>
-        <td>${a.auditorName||'-'} ${a.auditRemark?('('+a.auditRemark+')'):''}</td>
-        <td class="row">
-          ${(a.status===0||a.status===3)?`<button class="sec" onclick="actArt('/articles/${a.id}/submit')">提审</button>`:''}
-          ${a.status===1?`<button class="ok" onclick="auditArt(${a.id},true)">通过</button><button class="warn" onclick="auditArt(${a.id},false)">驳回</button>`:''}
-          ${a.status===2?`<button class="warn" onclick="actArt('/articles/${a.id}/offline')">下架</button>`:''}
-          <button class="err" onclick="delArt(${a.id})">删除</button>
-        </td>
+        <td><b>${a.title}</b><div style="font-size:12px;color:var(--steel)">${a.summary || ''}</div></td>
+        <td>${a.categoryName || '-'}</td>
+        <td>${a.authorName || '-'}</td>
+        <td><span class="st st-${a.status}">${ST_NAME[a.status] || a.status}</span></td>
+        <td>${a.viewCount ?? 0}</td>
+        <td><div class="row" style="flex-wrap:nowrap">
+          ${a.status === 0 || a.status === 3 ? `<button class="primary sm" onclick="submitArt(${a.id})">提审</button>` : ''}
+          ${a.status === 1 ? `<button class="ok sm" onclick="auditArt(${a.id},true)">通过</button><button class="err sm" onclick="auditArt(${a.id},false)">驳回</button>` : ''}
+          <button class="ghost sm" onclick="openArticleModal(${a.id})">编辑</button>
+        </div></td>
       </tr>`).join('');
   } catch (e) { toast(e.message, true); }
 }
-async function createArticle() {
+
+function toggleAll(src) { document.querySelectorAll('.art-ck').forEach(c => c.checked = src.checked); }
+
+async function submitArt(id) {
+  try { await api(`/articles/${id}/submit`, { method: 'POST' }); toast('已提交审核'); loadArticles(); } catch (e) { toast(e.message, true); }
+}
+
+async function auditArt(id, approved) {
+  const remark = approved ? '审核通过' : prompt('请输入驳回原因：', '内容需补充完善');
+  if (!approved && !remark) return;
   try {
-    await api('/articles', {method:'POST', body: JSON.stringify({
-      title: newTitle.value, summary: newSummary.value, content: newContent.value, categoryId: Number(newCatId.value)
-    })});
-    toast('草稿已创建'); toggleCreateArt(); loadArticles();
+    await api(`/articles/${id}/audit`, { method: 'POST', body: JSON.stringify({ approved, remark }) });
+    toast(approved ? '已审核通过并发布' : '已驳回');
+    loadArticles();
   } catch (e) { toast(e.message, true); }
 }
-async function actArt(path) {
-  try { await api(path, {method:'POST'}); toast('操作成功'); loadArticles(); } catch (e) { toast(e.message, true); }
+
+async function batchOp(op) {
+  const ids = [...document.querySelectorAll('.art-ck:checked')].map(c => Number(c.value));
+  if (!ids.length) return toast('请先勾选文章', true);
+  try {
+    if (op === 'delete') await api('/articles/batch', { method: 'DELETE', body: JSON.stringify({ ids }) });
+    else await api('/articles/batch/' + op, { method: 'POST', body: JSON.stringify({ ids }) });
+    toast('批量操作成功');
+    loadArticles();
+  } catch (e) { toast(e.message, true); }
 }
-async function auditArt(id, approved) {
-  const remark = approved ? '审核通过' : (prompt('请输入驳回原因：', '请补充内容') || '');
-  try { await api(`/articles/${id}/audit`, {method:'POST', body: JSON.stringify({approved, remark})}); toast('审核完成'); loadArticles(); } catch (e) { toast(e.message, true); }
+
+async function openArticleModal(id) {
+  editArtId.value = id || '';
+  modalTitle.textContent = id ? '编辑文章 #' + id : '新建文章';
+  aCatId.innerHTML = flatCategories.map(c => `<option value="${c.id}">${c.label}</option>`).join('');
+  aTagIds.innerHTML = allTags.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+  if (id) {
+    try {
+      const a = await api('/articles/' + id);
+      const tags = await api('/tags/article/' + id);
+      aTitle.value = a.title || '';
+      aSummary.value = a.summary || '';
+      aContent.value = a.content || '';
+      aCatId.value = a.categoryId;
+      const tidSet = new Set(tags.map(t => String(t.id)));
+      [...aTagIds.options].forEach(o => o.selected = tidSet.has(o.value));
+    } catch (e) { return toast(e.message, true); }
+  } else {
+    aTitle.value = ''; aSummary.value = ''; aContent.value = '<p>请输入正文内容...</p>';
+    [...aTagIds.options].forEach(o => o.selected = false);
+  }
+  artModal.classList.remove('hidden');
 }
-async function delArt(id) {
-  try { await api(`/articles/${id}`, {method:'DELETE'}); toast('已逻辑删除'); loadArticles(); } catch (e) { toast(e.message, true); }
+function closeArtModal() { artModal.classList.add('hidden'); }
+
+async function saveArticle() {
+  const id = editArtId.value;
+  const payload = { title: aTitle.value, summary: aSummary.value, content: aContent.value, categoryId: Number(aCatId.value) };
+  const tagIds = [...aTagIds.selectedOptions].map(o => Number(o.value));
+  try {
+    let artId = id;
+    if (id) await api('/articles/' + id, { method: 'PUT', body: JSON.stringify(payload) });
+    else artId = (await api('/articles', { method: 'POST', body: JSON.stringify(payload) })).id;
+    await api('/tags/article/' + artId, { method: 'PUT', body: JSON.stringify({ tagIds }) });
+    toast('保存成功');
+    closeArtModal();
+    if (!document.getElementById('tab-articles').classList.contains('hidden')) loadArticles();
+    else loadDashboard();
+  } catch (e) { toast(e.message, true); }
 }
+
 async function loadCategories() {
   try {
-    const res = await api('/categories/tree');
-    catTreePre.textContent = JSON.stringify(res.data, null, 2);
+    const tree = await api('/categories/tree');
+    flatCategories = [];
+    const render = (nodes, depth) => nodes.map(n => {
+      flatCategories.push({ id: n.id, label: '　'.repeat(depth) + (depth ? '└ ' : '') + n.name });
+      return `<div style="padding:8px 10px;border-bottom:1px solid var(--hairline);padding-left:${10 + depth*24}px;display:flex;justify-content:space-between">
+        <span><b>${n.name}</b> <span style="color:var(--steel);font-size:12px">ID:${n.id} · 文章 ${n.articleCount ?? 0}</span></span>
+        <button class="err sm" onclick="delCategory(${n.id})">删除</button>
+      </div>` + (n.children ? render(n.children, depth + 1) : '');
+    }).join('');
+    catTreeBox.innerHTML = render(tree, 0);
   } catch (e) { toast(e.message, true); }
 }
+
 async function createCategory() {
   try {
-    await api('/categories', {method:'POST', body: JSON.stringify({
-      parentId: Number(catParentId.value), name: catName.value, sortOrder: Number(catSort.value)
-    })});
-    toast('分类已新增'); catName.value=''; loadCategories();
+    await api('/categories', { method: 'POST', body: JSON.stringify({ name: catName.value, parentId: Number(catPid.value), sortOrder: Number(catSort.value) }) });
+    catName.value = ''; toast('分类创建成功'); loadCategories();
   } catch (e) { toast(e.message, true); }
 }
+
+async function delCategory(id) {
+  try { await api('/categories/' + id, { method: 'DELETE' }); toast('已删除'); loadCategories(); } catch (e) { toast(e.message, true); }
+}
+
+async function loadMedia() {
+  try {
+    const page = await api('/media?page=1&size=24');
+    mediaGrid.innerHTML = (page.records || []).map(m => `
+      <div class="media-card">
+        <div class="media-thumb">${m.fileType === 'image' ? `<img src="${BASE}${m.fileUrl}" alt="${m.fileName}" />` : m.fileType.toUpperCase()}</div>
+        <div class="media-meta">
+          <div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${m.fileName}</div>
+          <div class="row" style="justify-content:space-between;margin-top:6px">
+            <button class="ghost sm" onclick="navigator.clipboard?.writeText('${BASE}${m.fileUrl}');toast('已复制路径')">复制链接</button>
+            <button class="err sm" onclick="delMedia(${m.id})">删</button>
+          </div>
+        </div>
+      </div>`).join('') || '<span style="color:var(--steel)">暂无上传素材</span>';
+  } catch (e) { toast(e.message, true); }
+}
+
+async function uploadMedia() {
+  if (!mediaFile.files.length) return toast('请先选择文件', true);
+  const fd = new FormData();
+  fd.append('file', mediaFile.files[0]);
+  try {
+    await api('/media/upload', { method: 'POST', body: fd });
+    mediaFile.value = ''; toast('上传成功'); loadMedia();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function delMedia(id) {
+  try { await api('/media/' + id, { method: 'DELETE' }); toast('已删除'); loadMedia(); } catch (e) { toast(e.message, true); }
+}
+
+async function loadTags() {
+  try {
+    allTags = await api('/tags');
+    tagListBox.innerHTML = allTags.map(t => `
+      <span class="tag-chip"><span class="tag-dot" style="background:${t.color}"></span>${t.name}
+        <button class="ghost sm" style="padding:0 5px;border:none" onclick="delTag(${t.id})">✕</button>
+      </span>`).join('') || '<span style="color:var(--steel)">暂无标签</span>';
+  } catch (e) { toast(e.message, true); }
+}
+
+async function createTag() {
+  try {
+    await api('/tags', { method: 'POST', body: JSON.stringify({ name: tagName.value, color: tagColor.value }) });
+    tagName.value = ''; toast('标签创建成功'); loadTags();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function delTag(id) {
+  try { await api('/tags/' + id, { method: 'DELETE' }); toast('已删除'); loadTags(); } catch (e) { toast(e.message, true); }
+}
+
 async function loadUsers() {
   try {
-    const res = await api('/users?page=1&size=20');
-    userTbody.innerHTML = (res.data.records||[]).map(u => `
-      <tr><td>${u.id}</td><td>${u.username}</td><td>${u.nickname}</td><td>${u.email||''}</td><td>${(u.roles||[]).join(', ')}</td><td>${u.status===1?'正常':'禁用'}</td></tr>
-    `).join('');
+    const page = await api('/users?page=1&size=20');
+    userBody.innerHTML = (page.records || []).map(u => `
+      <tr><td>${u.id}</td><td>${u.username}</td><td>${u.nickname}</td><td>${u.email || '-'}</td>
+      <td>${u.status === 1 ? '启用' : '停用'}</td><td>${(u.roles || []).join(', ')}</td></tr>`).join('');
   } catch (e) { toast(e.message, true); }
 }
+
 async function loadLogs() {
   try {
-    const res = await api('/logs?page=1&size=20');
-    logTbody.innerHTML = (res.data.records||[]).map(l => `
-      <tr><td>${l.id}</td><td>${l.operatorName||''}</td><td>${l.module}</td><td>${l.action}</td><td>${l.requestMethod} ${l.requestUri}</td><td>${l.costMs}ms</td><td>${l.success===1?'成功':'失败'}</td><td>${l.createTime||''}</td></tr>
-    `).join('');
+    const page = await api('/logs?page=1&size=20');
+    logBody.innerHTML = (page.records || []).map(l => `
+      <tr><td>${l.id}</td><td>${l.operatorName || '-'}</td><td>${l.module}</td><td>${l.action}</td>
+      <td><code>${l.requestMethod} ${l.requestUri}</code></td><td>${l.costMs}ms</td>
+      <td>${l.success === 1 ? '成功' : '失败'}</td><td>${l.createTime || ''}</td></tr>`).join('');
   } catch (e) { toast(e.message, true); }
 }
-api('/auth/me').then(r => { if (r.data) onLoggedIn(r.data); }).catch(()=>{});
+
+api('/auth/me').then(u => enterApp(u)).catch(() => {});
+
+(function initLoginMotion() {
+  const wrap = document.getElementById('loginView');
+  const box = document.getElementById('loginGlowBox');
+  if (!wrap || !box) return;
+  wrap.addEventListener('mousemove', e => {
+    const rect = wrap.getBoundingClientRect();
+    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+    wrap.style.setProperty('--mx', xPct.toFixed(1) + '%');
+    wrap.style.setProperty('--my', yPct.toFixed(1) + '%');
+
+    const b = box.getBoundingClientRect();
+    const dx = (e.clientX - (b.left + b.width / 2)) / (rect.width / 2);
+    const dy = (e.clientY - (b.top + b.height / 2)) / (rect.height / 2);
+    box.style.setProperty('--ry', (dx * 3).toFixed(2) + 'deg');
+    box.style.setProperty('--rx', (-dy * 3).toFixed(2) + 'deg');
+    box.style.setProperty('--cx', (((e.clientX - b.left) / b.width) * 100).toFixed(1) + '%');
+    box.style.setProperty('--cy', (((e.clientY - b.top) / b.height) * 100).toFixed(1) + '%');
+  });
+  wrap.addEventListener('mouseleave', () => {
+    box.style.setProperty('--rx', '0deg');
+    box.style.setProperty('--ry', '0deg');
+  });
+})();
 </script>
 </body>
 </html>
