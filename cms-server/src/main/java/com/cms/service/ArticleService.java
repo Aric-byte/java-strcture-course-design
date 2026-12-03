@@ -6,6 +6,8 @@ import com.cms.dto.ArticleQueryDTO;
 import com.cms.dto.ArticleSaveDTO;
 import com.cms.vo.ArticleVO;
 
+import java.util.List;
+
 /** 文章管理与内容审核流服务接口 */
 public interface ArticleService {
 
@@ -24,4 +26,10 @@ public interface ArticleService {
     void offline(Long id);
 
     void delete(Long id);
+
+    int batchPublish(List<Long> ids);
+
+    int batchOffline(List<Long> ids);
+
+    int batchDelete(List<Long> ids);
 }

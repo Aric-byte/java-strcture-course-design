@@ -1,5 +1,6 @@
 package com.cms.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -14,6 +15,7 @@ import com.cms.entity.CmsCategory;
 import com.cms.mapper.CmsArticleMapper;
 import com.cms.mapper.CmsCategoryMapper;
 import com.cms.service.ArticleService;
+import com.cms.util.XssUtil;
 import com.cms.vo.ArticleVO;
 import com.cms.vo.LoginUserVO;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /** 文章管理与状态审核流业务实现 */
 @Service
@@ -63,9 +67,9 @@ public class ArticleServiceImpl implements ArticleService {
         requireActiveCategory(dto.getCategoryId());
 
         CmsArticle article = new CmsArticle();
-        article.setTitle(dto.getTitle().trim());
-        article.setSummary(dto.getSummary());
-        article.setContent(dto.getContent());
+        article.setTitle(XssUtil.clean(dto.getTitle()));
+        article.setSummary(XssUtil.clean(dto.getSummary()));
+        article.setContent(XssUtil.clean(dto.getContent()));
         article.setCategoryId(dto.getCategoryId());
         article.setAuthorId(current.getId());
         article.setStatus(ArticleStatus.DRAFT);
@@ -83,9 +87,9 @@ public class ArticleServiceImpl implements ArticleService {
         }
         requireActiveCategory(dto.getCategoryId());
 
-        exist.setTitle(dto.getTitle().trim());
-        exist.setSummary(dto.getSummary());
-        exist.setContent(dto.getContent());
+        exist.setTitle(XssUtil.clean(dto.getTitle()));
+        exist.setSummary(XssUtil.clean(dto.getSummary()));
+        exist.setContent(XssUtil.clean(dto.getContent()));
         exist.setCategoryId(dto.getCategoryId());
         if (Integer.valueOf(ArticleStatus.REJECTED).equals(exist.getStatus())
                 || Integer.valueOf(ArticleStatus.OFFLINE).equals(exist.getStatus())) {
@@ -146,6 +150,67 @@ public class ArticleServiceImpl implements ArticleService {
     public void delete(Long id) {
         requireExistingArticle(id);
         articleMapper.deleteById(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int batchPublish(List<Long> ids) {
+        LoginUserVO operator = requireLoginUser();
+        List<Long> distinctIds = requireNonEmptyIds(ids);
+        List<CmsArticle> articles = articleMapper.selectBatchIds(distinctIds);
+        if (articles.size() != distinctIds.size()) {
+            throw new BusinessException(404, "部分文章不存在，无法执行批量发布");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        for (CmsArticle a : articles) {
+            int st = a.getStatus() == null ? -1 : a.getStatus();
+            if (st != ArticleStatus.PENDING && st != ArticleStatus.OFFLINE) {
+                throw new BusinessException(400, "文章【" + a.getTitle() + "】当前状态不允许批量发布（仅待审核或已下架状态可发布）");
+            }
+            a.setStatus(ArticleStatus.PUBLISHED);
+            a.setAuditorId(operator.getId());
+            a.setPublishTime(now);
+            a.setAuditRemark("批量发布");
+            articleMapper.updateById(a);
+        }
+        return articles.size();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int batchOffline(List<Long> ids) {
+        List<Long> distinctIds = requireNonEmptyIds(ids);
+        List<CmsArticle> articles = articleMapper.selectBatchIds(distinctIds);
+        if (articles.size() != distinctIds.size()) {
+            throw new BusinessException(404, "部分文章不存在，无法执行批量下架");
+        }
+        for (CmsArticle a : articles) {
+            if (!Integer.valueOf(ArticleStatus.PUBLISHED).equals(a.getStatus())) {
+                throw new BusinessException(400, "文章【" + a.getTitle() + "】未处于已发布状态，无法下架");
+            }
+            a.setStatus(ArticleStatus.OFFLINE);
+            articleMapper.updateById(a);
+        }
+        return articles.size();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public int batchDelete(List<Long> ids) {
+        List<Long> distinctIds = requireNonEmptyIds(ids);
+        Long exist = articleMapper.selectCount(new LambdaQueryWrapper<CmsArticle>()
+                .in(CmsArticle::getId, distinctIds));
+        if (exist == null || exist == 0) {
+            throw new BusinessException(404, "所选文章均不存在，未删除任何数据");
+        }
+        return articleMapper.deleteBatchIds(distinctIds);
+    }
+
+    private List<Long> requireNonEmptyIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            throw new BusinessException(400, "请至少选择一篇文章");
+        }
+        return ids.stream().distinct().collect(Collectors.toList());
     }
 
     private void checkOrderBy(String orderBy) {

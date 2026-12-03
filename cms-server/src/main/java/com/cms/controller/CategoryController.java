@@ -1,5 +1,6 @@
 package com.cms.controller;
 
+import com.cms.annotation.OpLog;
 import com.cms.annotation.RequirePerm;
 import com.cms.common.Result;
 import com.cms.dto.CategorySaveDTO;
@@ -36,12 +37,14 @@ public class CategoryController {
 
     @PostMapping
     @RequirePerm("cms:category:manage")
+    @OpLog(module = "CATEGORY", action = "新增分类")
     public Result<Long> create(@RequestBody @Valid CategorySaveDTO dto) {
         return Result.ok("分类创建成功", categoryService.create(dto));
     }
 
     @PutMapping("/{id}")
     @RequirePerm("cms:category:manage")
+    @OpLog(module = "CATEGORY", action = "修改分类")
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid CategorySaveDTO dto) {
         categoryService.update(id, dto);
         return Result.ok("分类修改成功", null);
@@ -49,6 +52,7 @@ public class CategoryController {
 
     @PutMapping("/{id}/status")
     @RequirePerm("cms:category:manage")
+    @OpLog(module = "CATEGORY", action = "启停分类")
     public Result<Void> updateStatus(@PathVariable Long id, @RequestBody @Valid UserStatusDTO dto) {
         categoryService.updateStatus(id, dto.getStatus());
         return Result.ok("分类状态已更新", null);
@@ -56,6 +60,7 @@ public class CategoryController {
 
     @DeleteMapping("/{id}")
     @RequirePerm("cms:category:manage")
+    @OpLog(module = "CATEGORY", action = "删除分类")
     public Result<Void> delete(@PathVariable Long id) {
         categoryService.delete(id);
         return Result.ok("分类已删除", null);

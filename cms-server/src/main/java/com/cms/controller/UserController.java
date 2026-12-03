@@ -1,6 +1,7 @@
 package com.cms.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.cms.annotation.OpLog;
 import com.cms.annotation.RequirePerm;
 import com.cms.common.Result;
 import com.cms.dto.UserQueryDTO;
@@ -37,6 +38,7 @@ public class UserController {
 
     @PutMapping("/{id}/status")
     @RequirePerm("sys:user:manage")
+    @OpLog(module = "USER", action = "修改用户状态")
     public Result<Void> updateStatus(@PathVariable Long id,
                                      @RequestBody @Valid UserStatusDTO dto) {
         userService.updateStatus(id, dto.getStatus());
@@ -45,6 +47,7 @@ public class UserController {
 
     @PutMapping("/{id}/roles")
     @RequirePerm("sys:user:manage")
+    @OpLog(module = "USER", action = "分配用户角色")
     public Result<Void> assignRoles(@PathVariable Long id,
                                     @RequestBody @Valid UserRoleAssignDTO dto) {
         userService.assignRoles(id, dto.getRoleIds());
@@ -53,6 +56,7 @@ public class UserController {
 
     @DeleteMapping("/{id}")
     @RequirePerm("sys:user:manage")
+    @OpLog(module = "USER", action = "逻辑删除用户")
     public Result<Void> delete(@PathVariable Long id) {
         userService.deleteUser(id);
         return Result.ok("用户已逻辑删除", null);

@@ -1,11 +1,13 @@
 package com.cms.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.cms.annotation.OpLog;
 import com.cms.annotation.RequirePerm;
 import com.cms.common.Result;
 import com.cms.dto.ArticleAuditDTO;
 import com.cms.dto.ArticleQueryDTO;
 import com.cms.dto.ArticleSaveDTO;
+import com.cms.dto.BatchIdsDTO;
 import com.cms.service.ArticleService;
 import com.cms.vo.ArticleVO;
 import jakarta.validation.Valid;
@@ -44,12 +46,14 @@ public class ArticleController {
 
     @PostMapping
     @RequirePerm("cms:article:write")
+    @OpLog(module = "ARTICLE", action = "新增文章草稿")
     public Result<Long> create(@RequestBody @Valid ArticleSaveDTO dto) {
         return Result.ok("文章草稿创建成功", articleService.create(dto));
     }
 
     @PutMapping("/{id}")
     @RequirePerm("cms:article:write")
+    @OpLog(module = "ARTICLE", action = "修改文章内容")
     public Result<Void> update(@PathVariable Long id, @RequestBody @Valid ArticleSaveDTO dto) {
         articleService.update(id, dto);
         return Result.ok("文章修改成功", null);
@@ -57,6 +61,7 @@ public class ArticleController {
 
     @PostMapping("/{id}/submit")
     @RequirePerm("cms:article:write")
+    @OpLog(module = "ARTICLE", action = "提交文章审核")
     public Result<Void> submitAudit(@PathVariable Long id) {
         articleService.submitAudit(id);
         return Result.ok("已提交审核", null);
@@ -64,6 +69,7 @@ public class ArticleController {
 
     @PostMapping("/{id}/audit")
     @RequirePerm("cms:article:audit")
+    @OpLog(module = "ARTICLE", action = "审核文章")
     public Result<Void> audit(@PathVariable Long id, @RequestBody @Valid ArticleAuditDTO dto) {
         articleService.audit(id, dto);
         return Result.ok(Boolean.TRUE.equals(dto.getApproved()) ? "审核通过并已发布" : "已驳回", null);
@@ -71,6 +77,7 @@ public class ArticleController {
 
     @PostMapping("/{id}/offline")
     @RequirePerm("cms:article:publish")
+    @OpLog(module = "ARTICLE", action = "下架文章")
     public Result<Void> offline(@PathVariable Long id) {
         articleService.offline(id);
         return Result.ok("文章已下架", null);
@@ -78,8 +85,33 @@ public class ArticleController {
 
     @DeleteMapping("/{id}")
     @RequirePerm("cms:article:delete")
+    @OpLog(module = "ARTICLE", action = "删除文章")
     public Result<Void> delete(@PathVariable Long id) {
         articleService.delete(id);
         return Result.ok("文章已逻辑删除", null);
+    }
+
+    @PostMapping("/batch/publish")
+    @RequirePerm("cms:article:publish")
+    @OpLog(module = "ARTICLE", action = "批量发布文章")
+    public Result<Integer> batchPublish(@RequestBody @Valid BatchIdsDTO dto) {
+        int count = articleService.batchPublish(dto.getIds());
+        return Result.ok("批量发布成功，共 " + count + " 篇", count);
+    }
+
+    @PostMapping("/batch/offline")
+    @RequirePerm("cms:article:publish")
+    @OpLog(module = "ARTICLE", action = "批量下架文章")
+    public Result<Integer> batchOffline(@RequestBody @Valid BatchIdsDTO dto) {
+        int count = articleService.batchOffline(dto.getIds());
+        return Result.ok("批量下架成功，共 " + count + " 篇", count);
+    }
+
+    @DeleteMapping("/batch")
+    @RequirePerm("cms:article:delete")
+    @OpLog(module = "ARTICLE", action = "批量删除文章")
+    public Result<Integer> batchDelete(@RequestBody @Valid BatchIdsDTO dto) {
+        int count = articleService.batchDelete(dto.getIds());
+        return Result.ok("批量删除成功，共 " + count + " 篇", count);
     }
 }

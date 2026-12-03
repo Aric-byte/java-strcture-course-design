@@ -1,5 +1,6 @@
 package com.cms.controller;
 
+import com.cms.annotation.OpLog;
 import com.cms.common.Result;
 import com.cms.dto.LoginDTO;
 import com.cms.dto.RegisterDTO;
@@ -24,12 +25,14 @@ public class AuthController {
     private AuthService authService;
 
     @PostMapping("/register")
+    @OpLog(module = "AUTH", action = "用户注册")
     public Result<Long> register(@RequestBody @Valid RegisterDTO dto) {
         Long userId = authService.register(dto);
         return Result.ok("注册成功", userId);
     }
 
     @PostMapping("/login")
+    @OpLog(module = "AUTH", action = "用户登录")
     public Result<LoginUserVO> login(@RequestBody @Valid LoginDTO dto, HttpSession session) {
         LoginUserVO user = authService.login(dto);
         session.setAttribute(LoginInterceptor.SESSION_USER_KEY, user);

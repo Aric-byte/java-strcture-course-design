@@ -1,5 +1,6 @@
 package com.cms.controller;
 
+import com.cms.annotation.OpLog;
 import com.cms.annotation.RequirePerm;
 import com.cms.common.Result;
 import com.cms.dto.RolePermAssignDTO;
@@ -41,12 +42,14 @@ public class RoleController {
 
     @PostMapping
     @RequirePerm("sys:role:manage")
+    @OpLog(module = "ROLE", action = "新增角色")
     public Result<Long> createRole(@RequestBody @Valid RoleSaveDTO dto) {
         return Result.ok("角色创建成功", roleService.createRole(dto));
     }
 
     @PutMapping("/{id}/permissions")
     @RequirePerm("sys:role:manage")
+    @OpLog(module = "ROLE", action = "分配角色权限")
     public Result<Void> assignPermissions(@PathVariable Long id,
                                           @RequestBody @Valid RolePermAssignDTO dto) {
         roleService.assignPermissions(id, dto.getPermissionIds());
