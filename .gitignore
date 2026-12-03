@@ -1,0 +1,12 @@
+target/
+*.war
+*.class
+.idea/
+*.iml
+logs/
+*.log
+**/src/main/resources/jdbc-local.properties
+**/src/main/resources/db-local.properties
+~$*
+.DS_Store
+Thumbs.db
