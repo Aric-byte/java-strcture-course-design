@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>企业级 CMS 内容管理系统 · 控制台</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; --border:#334155; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); }
+    header { display:flex; justify-content:space-between; align-items:center; padding:14px 24px; background:#0b1220; border-bottom:1px solid var(--border); }
+    header h1 { margin:0; font-size:18px; letter-spacing:.5px; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; background:#1d4ed8; color:#fff; margin-left:8px; }
+    main { max-width:1200px; margin:20px auto; padding:0 16px 40px; display:grid; gap:16px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; }
+    .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+    input, select, textarea { background:#0f172a; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:8px 10px; font-size:14px; }
+    textarea { width:100%; min-height:70px; }
+    button { background:var(--accent); color:#0f172a; border:none; border-radius:6px; padding:8px 14px; font-weight:600; cursor:pointer; }
+    button.sec { background:#334155; color:var(--text); }
+    button.ok { background:var(--ok); color:#052e16; }
+    button.warn { background:var(--warn); color:#451a03; }
+    button.err { background:var(--err); color:#fff; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; font-size:13px; }
+    th, td { border-bottom:1px solid var(--border); padding:8px; text-align:left; vertical-align:top; }
+    th { color:var(--muted); font-weight:600; }
+    .tabs { display:flex; gap:8px; }
+    .tabs button.active { outline:2px solid #fff; }
+    .hidden { display:none; }
+    #toast { position:fixed; right:20px; bottom:20px; padding:10px 16px; border-radius:8px; background:#1e293b; border:1px solid var(--accent); display:none; max-width:420px; }
+    .st { padding:2px 6px; border-radius:4px; font-size:12px; }
+    .st-0 { background:#475569; } .st-1 { background:#b45309; } .st-2 { background:#15803d; } .st-3 { background:#b91c1c; } .st-4 { background:#6b21a8; }
+  </style>
+</head>
+<body>
+<header>
+  <div><h1>企业级 CMS 内容管理系统 <span class="badge">v1.0.0 · SSM + MP 3.5</span></h1></div>
+  <div id="userBox" class="row">
+    <span id="userInfo" style="color:var(--muted)">未登录</span>
+    <button class="sec hidden" id="logoutBtn" onclick="logout()">退出</button>
+  </div>
+</header>
+
+<main>
+  <section class="card" id="loginCard">
+    <h3 style="margin-top:0">账号登录（演示密码均为 <code>123456</code>）</h3>
+    <div class="row">
+      <input id="username" value="admin" placeholder="用户名" />
+      <input id="password" type="password" value="123456" placeholder="密码" />
+      <button onclick="login()">登录</button>
+      <button class="sec" onclick="quickFill('admin')">填 admin</button>
+      <button class="sec" onclick="quickFill('editor1')">填 editor1</button>
+      <button class="sec" onclick="quickFill('auditor1')">填 auditor1</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="navCard">
+    <div class="tabs">
+      <button id="tab-articles" class="active" onclick="showTab('articles')">文章管理与审核</button>
+      <button id="tab-categories" class="sec" onclick="showTab('categories')">多级分类树</button>
+      <button id="tab-users" class="sec" onclick="showTab('users')">用户与 RBAC</button>
+      <button id="tab-logs" class="sec" onclick="showTab('logs')">操作审计日志</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="pane-articles">
+    <div class="row" style="justify-content:space-between">
+      <div class="row">
+        <input id="artKw" placeholder="搜索标题/摘要" />
+        <select id="artStatus">
+          <option value="">全部状态</option>
+          <option value="0">0 草稿</option><option value="1">1 待审核</option>
+          <option value="2">2 已发布</option><option value="3">3 已驳回</option><option value="4">4 已下架</option>
+        </select>
+        <button onclick="loadArticles()">查询</button>
+      </div>
+      <button class="ok" onclick="toggleCreateArt()">+ 新建草稿</button>
+    </div>
+    <div id="createArtBox" class="hidden" style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px">
+      <div class="row">
+        <input id="newTitle" placeholder="文章标题" style="flex:1" />
+        <input id="newCatId" value="3" placeholder="分类ID" style="width:90px" />
+        <input id="newSummary" placeholder="摘要" style="flex:1" />
+      </div>
+      <div style="margin-top:8px"><textarea id="newContent" placeholder="文章正文（支持 HTML，自动 XSS 清洗）">&lt;p&gt;演示文章正文内容&lt;/p&gt;</textarea></div>
+      <div style="margin-top:8px"><button class="ok" onclick="createArticle()">保存草稿</button></div>
+    </div>
+    <table>
+      <thead><tr><th>ID</th><th>标题</th><th>分类</th><th>作者</th><th>状态</th><th>审核人/意见</th><th>操作</th></tr></thead>
+      <tbody id="artTbody"></tbody>
+    </table>
+  </section>
+
+  <section class="card hidden" id="pane-categories">
+    <div class="row">
+      <input id="catParentId" value="0" style="width:80px" placeholder="父ID" />
+      <input id="catName" placeholder="新分类名称" />
+      <input id="catSort" value="10" style="width:80px" placeholder="排序" />
+      <button class="ok" onclick="createCategory()">新增分类</button>
+      <button class="sec" onclick="loadCategories()">刷新</button>
+    </div>
+    <pre id="catTreePre" style="margin-top:12px;background:#0f172a;padding:12px;border-radius:8px;overflow:auto"></pre>
+  </section>
+
+  <section class="card hidden" id="pane-users">
+    <button class="sec" onclick="loadUsers()">刷新用户列表</button>
+    <table>
+      <thead><tr><th>ID</th><th>用户名</th><th>昵称</th><th>邮箱</th><th>角色</th><th>状态</th></tr></thead>
+      <tbody id="userTbody"></tbody>
+    </table>
+  </section>
+
+  <section class="card hidden" id="pane-logs">
+    <button class="sec" onclick="loadLogs()">刷新操作日志</button>
+    <table>
+      <thead><tr><th>ID</th><th>操作人</th><th>模块</th><th>动作</th><th>URI</th><th>耗时</th><th>结果</th><th>时间</th></tr></thead>
+      <tbody id="logTbody"></tbody>
+    </table>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const BASE = location.pathname.replace(/\/index\.html$/, '').replace(/\/$/, '');
+const STATUS_NAME = {0:'草稿',1:'待审核',2:'已发布',3:'已驳回',4:'已下架'};
+function toast(msg, err) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.borderColor = err ? '#ef4444' : '#38bdf8';
+  el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 3200);
+}
+async function api(path, opt = {}) {
+  const res = await fetch(BASE + path, {
+    credentials: 'include',
+    headers: {'Content-Type': 'application/json', ...(opt.headers || {})},
+    ...opt
+  });
+  const data = await res.json();
+  if (!res.ok || data.code !== 200) throw new Error((data && data.message) || ('HTTP ' + res.status));
+  return data;
+}
+function quickFill(u) { document.getElementById('username').value = u; document.getElementById('password').value = '123456'; }
+async function login() {
+  try {
+    const res = await api('/auth/login', {
+      method:'POST',
+      body: JSON.stringify({username: username.value, password: password.value})
+    });
+    onLoggedIn(res.data);
+    toast('登录成功：' + res.data.nickname);
+  } catch (e) { toast(e.message, true); }
+}
+async function logout() {
+  await api('/auth/logout', {method:'POST'}).catch(()=>{});
+  location.reload();
+}
+function onLoggedIn(u) {
+  document.getElementById('userInfo').textContent = u.nickname + ' (' + u.username + ') · 角色: ' + (u.roles||[]).join(',');
+  document.getElementById('logoutBtn').classList.remove('hidden');
+  document.getElementById('loginCard').classList.add('hidden');
+  document.getElementById('navCard').classList.remove('hidden');
+  showTab('articles');
+}
+function showTab(name) {
+  ['articles','categories','users','logs'].forEach(t => {
+    document.getElementById('pane-' + t).classList.toggle('hidden', t !== name);
+    const btn = document.getElementById('tab-' + t);
+    btn.className = t === name ? 'active' : 'sec';
+  });
+  if (name === 'articles') loadArticles();
+  if (name === 'categories') loadCategories();
+  if (name === 'users') loadUsers();
+  if (name === 'logs') loadLogs();
+}
+function toggleCreateArt() { document.getElementById('createArtBox').classList.toggle('hidden'); }
+async function loadArticles() {
+  try {
+    const p = new URLSearchParams({page:1, size:20});
+    if (artKw.value) p.set('keyword', artKw.value);
+    if (artStatus.value !== '') p.set('status', artStatus.value);
+    const res = await api('/articles?' + p.toString());
+    artTbody.innerHTML = (res.data.records || []).map(a => `
+      <tr>
+        <td>${a.id}</td>
+        <td><b>${a.title}</b><div style="color:var(--muted);font-size:12px">${a.summary||''}</div></td>
+        <td>${a.categoryName||a.categoryId}</td>
+        <td>${a.authorName||a.authorId}</td>
+        <td><span class="st st-${a.status}">${STATUS_NAME[a.status]||a.status}</span></td>
+        <td>${a.auditorName||'-'} ${a.auditRemark?('('+a.auditRemark+')'):''}</td>
+        <td class="row">
+          ${(a.status===0||a.status===3)?`<button class="sec" onclick="actArt('/articles/${a.id}/submit')">提审</button>`:''}
+          ${a.status===1?`<button class="ok" onclick="auditArt(${a.id},true)">通过</button><button class="warn" onclick="auditArt(${a.id},false)">驳回</button>`:''}
+          ${a.status===2?`<button class="warn" onclick="actArt('/articles/${a.id}/offline')">下架</button>`:''}
+          <button class="err" onclick="delArt(${a.id})">删除</button>
+        </td>
+      </tr>`).join('');
+  } catch (e) { toast(e.message, true); }
+}
+async function createArticle() {
+  try {
+    await api('/articles', {method:'POST', body: JSON.stringify({
+      title: newTitle.value, summary: newSummary.value, content: newContent.value, categoryId: Number(newCatId.value)
+    })});
+    toast('草稿已创建'); toggleCreateArt(); loadArticles();
+  } catch (e) { toast(e.message, true); }
+}
+async function actArt(path) {
+  try { await api(path, {method:'POST'}); toast('操作成功'); loadArticles(); } catch (e) { toast(e.message, true); }
+}
+async function auditArt(id, approved) {
+  const remark = approved ? '审核通过' : (prompt('请输入驳回原因：', '请补充内容') || '');
+  try { await api(`/articles/${id}/audit`, {method:'POST', body: JSON.stringify({approved, remark})}); toast('审核完成'); loadArticles(); } catch (e) { toast(e.message, true); }
+}
+async function delArt(id) {
+  try { await api(`/articles/${id}`, {method:'DELETE'}); toast('已逻辑删除'); loadArticles(); } catch (e) { toast(e.message, true); }
+}
+async function loadCategories() {
+  try {
+    const res = await api('/categories/tree');
+    catTreePre.textContent = JSON.stringify(res.data, null, 2);
+  } catch (e) { toast(e.message, true); }
+}
+async function createCategory() {
+  try {
+    await api('/categories', {method:'POST', body: JSON.stringify({
+      parentId: Number(catParentId.value), name: catName.value, sortOrder: Number(catSort.value)
+    })});
+    toast('分类已新增'); catName.value=''; loadCategories();
+  } catch (e) { toast(e.message, true); }
+}
+async function loadUsers() {
+  try {
+    const res = await api('/users?page=1&size=20');
+    userTbody.innerHTML = (res.data.records||[]).map(u => `
+      <tr><td>${u.id}</td><td>${u.username}</td><td>${u.nickname}</td><td>${u.email||''}</td><td>${(u.roles||[]).join(', ')}</td><td>${u.status===1?'正常':'禁用'}</td></tr>
+    `).join('');
+  } catch (e) { toast(e.message, true); }
+}
+async function loadLogs() {
+  try {
+    const res = await api('/logs?page=1&size=20');
+    logTbody.innerHTML = (res.data.records||[]).map(l => `
+      <tr><td>${l.id}</td><td>${l.operatorName||''}</td><td>${l.module}</td><td>${l.action}</td><td>${l.requestMethod} ${l.requestUri}</td><td>${l.costMs}ms</td><td>${l.success===1?'成功':'失败'}</td><td>${l.createTime||''}</td></tr>
+    `).join('');
+  } catch (e) { toast(e.message, true); }
+}
+api('/auth/me').then(r => { if (r.data) onLoggedIn(r.data); }).catch(()=>{});
+</script>
+</body>
+</html>

@@ -43,7 +43,8 @@ public class SpringMvcConfig implements WebMvcConfigurer {
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new LoginInterceptor())
                 .addPathPatterns("/**")
-                .excludePathPatterns("/auth/login", "/auth/register", "/error", "/favicon.ico");
+                .excludePathPatterns("/", "/index.html", "/static/**",
+                        "/auth/login", "/auth/register", "/error", "/favicon.ico");
     }
 
     @Override

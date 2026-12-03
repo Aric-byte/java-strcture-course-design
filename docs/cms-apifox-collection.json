@@ -1,0 +1,266 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "企业级 CMS 内容管理系统 RESTful API",
+    "version": "1.0.0",
+    "description": "《JAVA 框架技术（一）》课程项目设计，基于 Spring 6.2 + SpringMVC + MyBatis-Plus 3.5.7 + Tomcat 11。支持直接导入 ApiFox 进行联调测试。"
+  },
+  "servers": [
+    { "url": "http://127.0.0.1:8080/cms", "description": "本地 Tomcat 11 环境" }
+  ],
+  "tags": [
+    { "name": "认证模块" },
+    { "name": "用户与RBAC" },
+    { "name": "多级分类" },
+    { "name": "文章与审核流" },
+    { "name": "操作审计日志" }
+  ],
+  "paths": {
+    "/auth/register": {
+      "post": {
+        "tags": ["认证模块"],
+        "summary": "用户注册（PBKDF2 加密，默认分配 EDITOR 角色）",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": { "username": "neweditor", "password": "123456", "nickname": "新编辑", "email": "new@cms.local" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "注册成功，返回用户 ID" }, "400": { "description": "用户名已存在或参数校验失败" } }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": ["认证模块"],
+        "summary": "用户登录（写入 Session 与 RBAC 权限集）",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "example": { "username": "admin", "password": "123456" }
+            }
+          }
+        },
+        "responses": { "200": { "description": "登录成功" }, "401": { "description": "账号或密码错误" }, "403": { "description": "账号被禁用" } }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["认证模块"],
+        "summary": "退出登录",
+        "responses": { "200": { "description": "已退出" } }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": ["认证模块"],
+        "summary": "获取当前登录用户信息及权限集合",
+        "responses": { "200": { "description": "当前用户信息" }, "401": { "description": "未登录" } }
+      }
+    },
+    "/users": {
+      "get": {
+        "tags": ["用户与RBAC"],
+        "summary": "用户分页检索（@RequirePerm sys:user:list）",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "size", "in": "query", "schema": { "type": "integer", "default": 10 } },
+          { "name": "keyword", "in": "query", "schema": { "type": "string" } },
+          { "name": "status", "in": "query", "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "分页用户列表（含角色）" }, "403": { "description": "权限不足" } }
+      }
+    },
+    "/users/{id}/status": {
+      "put": {
+        "tags": ["用户与RBAC"],
+        "summary": "启停用户账号（@RequirePerm sys:user:manage）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "content": { "application/json": { "example": { "status": 1 } } } },
+        "responses": { "200": { "description": "更新成功" } }
+      }
+    },
+    "/users/{id}/roles": {
+      "put": {
+        "tags": ["用户与RBAC"],
+        "summary": "为用户分配角色（@RequirePerm sys:user:manage）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "content": { "application/json": { "example": { "roleIds": [2, 3] } } } },
+        "responses": { "200": { "description": "分配成功" } }
+      }
+    },
+    "/users/{id}": {
+      "delete": {
+        "tags": ["用户与RBAC"],
+        "summary": "逻辑删除用户（@RequirePerm sys:user:manage）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "已删除" } }
+      }
+    },
+    "/roles": {
+      "get": {
+        "tags": ["用户与RBAC"],
+        "summary": "角色列表及已分配权限（@RequirePerm sys:role:manage）",
+        "responses": { "200": { "description": "角色列表" } }
+      },
+      "post": {
+        "tags": ["用户与RBAC"],
+        "summary": "新增角色（@RequirePerm sys:role:manage）",
+        "requestBody": { "content": { "application/json": { "example": { "roleCode": "REVIEWER", "roleName": "复审员", "remark": "二级复审" } } } },
+        "responses": { "200": { "description": "创建成功" } }
+      }
+    },
+    "/roles/permissions": {
+      "get": {
+        "tags": ["用户与RBAC"],
+        "summary": "全部权限点列表",
+        "responses": { "200": { "description": "权限点列表" } }
+      }
+    },
+    "/roles/{id}/permissions": {
+      "put": {
+        "tags": ["用户与RBAC"],
+        "summary": "为角色分配权限点",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "content": { "application/json": { "example": { "permissionIds": [4, 6, 8] } } } },
+        "responses": { "200": { "description": "分配成功" } }
+      }
+    },
+    "/categories/tree": {
+      "get": {
+        "tags": ["多级分类"],
+        "summary": "查询多级分类树（含关联文章数，@RequirePerm cms:category:list）",
+        "parameters": [{ "name": "status", "in": "query", "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "分类树" } }
+      }
+    },
+    "/categories": {
+      "post": {
+        "tags": ["多级分类"],
+        "summary": "新增分类（@RequirePerm cms:category:manage）",
+        "requestBody": { "content": { "application/json": { "example": { "parentId": 1, "name": "微服务架构", "sortOrder": 3, "status": 1 } } } },
+        "responses": { "200": { "description": "创建成功" } }
+      }
+    },
+    "/categories/{id}": {
+      "put": {
+        "tags": ["多级分类"],
+        "summary": "修改分类（含防循环校验）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "content": { "application/json": { "example": { "parentId": 1, "name": "云原生架构", "sortOrder": 4, "status": 1 } } } },
+        "responses": { "200": { "description": "修改成功" } }
+      },
+      "delete": {
+        "tags": ["多级分类"],
+        "summary": "逻辑删除分类（存在子分类或文章时禁止）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "已删除" }, "400": { "description": "存在子分类或文章引用" } }
+      }
+    },
+    "/articles": {
+      "get": {
+        "tags": ["文章与审核流"],
+        "summary": "文章多条件分页检索（LEFT JOIN 防 N+1 + 排序白名单）",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "size", "in": "query", "schema": { "type": "integer", "default": 10 } },
+          { "name": "keyword", "in": "query", "schema": { "type": "string" } },
+          { "name": "categoryId", "in": "query", "schema": { "type": "integer" } },
+          { "name": "status", "in": "query", "schema": { "type": "integer" } },
+          { "name": "orderBy", "in": "query", "schema": { "type": "string", "enum": ["id_desc", "publishTime_desc", "viewCount_desc", "createTime_asc"] } }
+        ],
+        "responses": { "200": { "description": "分页文章列表" } }
+      },
+      "post": {
+        "tags": ["文章与审核流"],
+        "summary": "新增文章草稿（自动 XSS 清洗）",
+        "requestBody": { "content": { "application/json": { "example": { "title": "Spring 6 升级实践", "summary": "摘要", "content": "<p>正文内容</p>", "categoryId": 3 } } } },
+        "responses": { "200": { "description": "返回文章 ID" } }
+      }
+    },
+    "/articles/{id}": {
+      "get": {
+        "tags": ["文章与审核流"],
+        "summary": "文章详情（LEFT JOIN 带出分类名/作者名/审核人名）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "文章详情" }, "404": { "description": "文章不存在" } }
+      },
+      "put": {
+        "tags": ["文章与审核流"],
+        "summary": "编辑文章（已发布不可直接编辑）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "修改成功" } }
+      },
+      "delete": {
+        "tags": ["文章与审核流"],
+        "summary": "单条逻辑删除文章",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "已逻辑删除" } }
+      }
+    },
+    "/articles/{id}/submit": {
+      "post": {
+        "tags": ["文章与审核流"],
+        "summary": "提交文章审核（草稿/已驳回 -> 待审核）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "已提交审核" } }
+      }
+    },
+    "/articles/{id}/audit": {
+      "post": {
+        "tags": ["文章与审核流"],
+        "summary": "审核文章（通过 -> 已发布；驳回 -> 已驳回，须填原因）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "content": { "application/json": { "example": { "approved": true, "remark": "审核通过" } } } },
+        "responses": { "200": { "description": "审核完成" } }
+      }
+    },
+    "/articles/{id}/offline": {
+      "post": {
+        "tags": ["文章与审核流"],
+        "summary": "下架文章（已发布 -> 已下架）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "已下架" } }
+      }
+    },
+    "/articles/batch/publish": {
+      "post": {
+        "tags": ["文章与审核流"],
+        "summary": "批量发布文章（事务原子性）",
+        "requestBody": { "content": { "application/json": { "example": { "ids": [2] } } } },
+        "responses": { "200": { "description": "批量发布成功" } }
+      }
+    },
+    "/articles/batch/offline": {
+      "post": {
+        "tags": ["文章与审核流"],
+        "summary": "批量下架文章",
+        "requestBody": { "content": { "application/json": { "example": { "ids": [1] } } } },
+        "responses": { "200": { "description": "批量下架成功" } }
+      }
+    },
+    "/articles/batch": {
+      "delete": {
+        "tags": ["文章与审核流"],
+        "summary": "批量逻辑删除文章",
+        "requestBody": { "content": { "application/json": { "example": { "ids": [3] } } } },
+        "responses": { "200": { "description": "批量删除成功" } }
+      }
+    },
+    "/logs": {
+      "get": {
+        "tags": ["操作审计日志"],
+        "summary": "分页检索系统操作审计日志（@RequirePerm sys:log:list）",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "size", "in": "query", "schema": { "type": "integer", "default": 10 } },
+          { "name": "module", "in": "query", "schema": { "type": "string" } },
+          { "name": "operatorName", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "审计日志分页列表" } }
+      }
+    }
+  }
+}
