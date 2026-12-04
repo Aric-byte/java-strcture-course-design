@@ -131,6 +131,7 @@
     .st-2 { background: var(--tint-mint); color: #106b24; }
     .st-3 { background: var(--tint-rose); color: #9c1c4e; }
     .st-4 { background: var(--tint-lavender); color: var(--primary); }
+    .st-5 { background: var(--tint-sky); color: #005bab; }
 
     /* Media & Tag Grids */
     .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
@@ -198,6 +199,7 @@
     <button class="nav-item" data-tab="categories" onclick="switchTab('categories', '多级内容分类')">🗂️ 多级内容分类</button>
     <button class="nav-item" data-tab="media" onclick="switchTab('media', '媒体素材库')">🖼️ 媒体素材库</button>
     <button class="nav-item" data-tab="tags" onclick="switchTab('tags', '内容标签管理')">🏷️ 内容标签管理</button>
+    <button class="nav-item" data-tab="sensitive" onclick="switchTab('sensitive', '敏感词风控')">🛡️ 敏感词风控</button>
     <button class="nav-item" data-tab="users" onclick="switchTab('users', '用户与角色权限')">👥 用户与权限</button>
     <button class="nav-item" data-tab="logs" onclick="switchTab('logs', '操作审计日志')">🧾 操作审计日志</button>
     <div style="margin:8px 0;border-top:1px solid var(--hairline)"></div>
@@ -246,7 +248,8 @@
               <select id="qStatus">
                 <option value="">全部状态</option>
                 <option value="0">草稿</option>
-                <option value="1">待审核</option>
+                <option value="1">待初审</option>
+                <option value="5">待终审</option>
                 <option value="2">已发布</option>
                 <option value="3">已驳回</option>
                 <option value="4">已下架</option>
@@ -321,6 +324,27 @@
         </div>
       </div>
 
+      <!-- Sensitive Words -->
+      <div id="tab-sensitive" class="hidden">
+        <div class="panel">
+          <div class="panel-hd">
+            <h3>DFA 敏感词库（支持热刷新）</h3>
+            <div class="row">
+              <input id="swWord" placeholder="敏感词" style="width:150px" />
+              <input id="swReplace" placeholder="替换词(默认***)" value="***" style="width:130px" />
+              <button class="primary sm" onclick="createSensitive()">新增</button>
+              <button class="ghost sm" onclick="reloadSensitive()">热刷新词库</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr><th>ID</th><th>敏感词</th><th>替换词</th><th>状态</th><th>操作</th></tr></thead>
+              <tbody id="swBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
       <!-- Users -->
       <div id="tab-users" class="hidden">
         <div class="panel">
@@ -365,11 +389,19 @@
   </div>
 </div>
 
+<!-- Timeline / History Modal -->
+<div id="detailModal" class="modal-mask hidden">
+  <div class="modal">
+    <div class="panel-hd"><h3 id="detailModalTitle">详情</h3><button class="ghost sm" onclick="detailModal.classList.add('hidden')">✕</button></div>
+    <div id="detailModalBody"></div>
+  </div>
+</div>
+
 <div id="toast"></div>
 
 <script>
 const BASE = location.pathname.replace(/\/(index\.html)?$/, '');
-const ST_NAME = ['草稿', '待审核', '已发布', '已驳回', '已下架'];
+const ST_NAME = ['草稿', '待初审', '已发布', '已驳回', '已下架', '待终审'];
 let flatCategories = [], allTags = [];
 
 function toast(msg, isErr) {
@@ -425,7 +457,7 @@ function enterApp(user) {
 function switchTab(tab, title) {
   pageTitle.textContent = title;
   document.querySelectorAll('.nav-item[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-  ['dashboard','articles','categories','media','tags','users','logs'].forEach(t => {
+  ['dashboard','articles','categories','media','tags','sensitive','users','logs'].forEach(t => {
     document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
   });
   if (tab === 'dashboard') loadDashboard();
@@ -433,6 +465,7 @@ function switchTab(tab, title) {
   if (tab === 'categories') loadCategories();
   if (tab === 'media') loadMedia();
   if (tab === 'tags') loadTags();
+  if (tab === 'sensitive') loadSensitive();
   if (tab === 'users') loadUsers();
   if (tab === 'logs') loadLogs();
 }
@@ -481,8 +514,11 @@ async function loadArticles() {
         <td>${a.viewCount ?? 0}</td>
         <td><div class="row" style="flex-wrap:nowrap">
           ${a.status === 0 || a.status === 3 ? `<button class="primary sm" onclick="submitArt(${a.id})">提审</button>` : ''}
-          ${a.status === 1 ? `<button class="ok sm" onclick="auditArt(${a.id},true)">通过</button><button class="err sm" onclick="auditArt(${a.id},false)">驳回</button>` : ''}
+          ${a.status === 1 ? `<button class="ok sm" onclick="auditArt(${a.id},true,'first-audit')">初审过</button><button class="err sm" onclick="auditArt(${a.id},false,'first-audit')">初审驳</button>` : ''}
+          ${a.status === 5 ? `<button class="ok sm" onclick="auditArt(${a.id},true,'final-audit')">终审发</button><button class="err sm" onclick="auditArt(${a.id},false,'final-audit')">终审驳</button>` : ''}
           <button class="ghost sm" onclick="openArticleModal(${a.id})">编辑</button>
+          <button class="ghost sm" onclick="showAuditRecords(${a.id})">轨迹</button>
+          <button class="ghost sm" onclick="showHistory(${a.id})">版本</button>
         </div></td>
       </tr>`).join('');
   } catch (e) { toast(e.message, true); }
@@ -491,15 +527,53 @@ async function loadArticles() {
 function toggleAll(src) { document.querySelectorAll('.art-ck').forEach(c => c.checked = src.checked); }
 
 async function submitArt(id) {
-  try { await api(`/articles/${id}/submit`, { method: 'POST' }); toast('已提交审核'); loadArticles(); } catch (e) { toast(e.message, true); }
+  try { await api(`/articles/${id}/submit`, { method: 'POST' }); toast('已提交初审'); loadArticles(); } catch (e) { toast(e.message, true); }
 }
 
-async function auditArt(id, approved) {
+async function auditArt(id, approved, stage) {
   const remark = approved ? '审核通过' : prompt('请输入驳回原因：', '内容需补充完善');
   if (!approved && !remark) return;
   try {
-    await api(`/articles/${id}/audit`, { method: 'POST', body: JSON.stringify({ approved, remark }) });
-    toast(approved ? '已审核通过并发布' : '已驳回');
+    await api(`/articles/${id}/${stage}`, { method: 'POST', body: JSON.stringify({ approved, remark }) });
+    toast(approved ? '审核通过' : '已驳回');
+    loadArticles();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function showAuditRecords(id) {
+  try {
+    const list = await api(`/articles/${id}/audit-records`);
+    detailModalTitle.textContent = `文章 #${id} 审核流转时间线`;
+    detailModalBody.innerHTML = (list || []).map(r => `
+      <div style="padding:10px 0;border-bottom:1px solid var(--hairline)">
+        <div><b>${r.action}</b> · <span style="color:var(--steel)">${ST_NAME[r.fromStatus] ?? r.fromStatus} → ${ST_NAME[r.toStatus] ?? r.toStatus}</span></div>
+        <div style="font-size:12.5px;color:var(--slate);margin-top:3px">操作人：${r.auditorName || '-'} · 意见：${r.remark || '无'} · ${r.createTime || ''}</div>
+      </div>`).join('') || '<span style="color:var(--steel)">暂无审核流转记录</span>';
+    detailModal.classList.remove('hidden');
+  } catch (e) { toast(e.message, true); }
+}
+
+async function showHistory(id) {
+  try {
+    const list = await api(`/articles/${id}/history`);
+    detailModalTitle.textContent = `文章 #${id} 历史版本快照`;
+    detailModalBody.innerHTML = (list || []).map(h => `
+      <div style="padding:10px 0;border-bottom:1px solid var(--hairline);display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <div><b>v${h.version}</b> · ${h.titleSnapshot || '-'}</div>
+          <div style="font-size:12px;color:var(--steel)">操作人：${h.operatorName || '-'} · 原因：${h.changeReason || '-'} · ${h.createTime || ''}</div>
+        </div>
+        <button class="warn sm" onclick="rollbackHistory(${id}, ${h.id})">回滚到此版本</button>
+      </div>`).join('') || '<span style="color:var(--steel)">暂无历史快照（编辑修改或回滚时会自动生成）</span>';
+    detailModal.classList.remove('hidden');
+  } catch (e) { toast(e.message, true); }
+}
+
+async function rollbackHistory(artId, historyId) {
+  try {
+    await api(`/articles/${artId}/rollback/${historyId}`, { method: 'POST' });
+    toast('已回滚到指定历史版本');
+    detailModal.classList.add('hidden');
     loadArticles();
   } catch (e) { toast(e.message, true); }
 }
@@ -546,7 +620,10 @@ async function saveArticle() {
   try {
     let artId = id;
     if (id) await api('/articles/' + id, { method: 'PUT', body: JSON.stringify(payload) });
-    else artId = (await api('/articles', { method: 'POST', body: JSON.stringify(payload) })).id;
+    else {
+      const created = await api('/articles', { method: 'POST', body: JSON.stringify(payload) });
+      artId = (created && typeof created === 'object') ? created.id : created;
+    }
     await api('/tags/article/' + artId, { method: 'PUT', body: JSON.stringify({ tagIds }) });
     toast('保存成功');
     closeArtModal();
@@ -631,6 +708,40 @@ async function createTag() {
 
 async function delTag(id) {
   try { await api('/tags/' + id, { method: 'DELETE' }); toast('已删除'); loadTags(); } catch (e) { toast(e.message, true); }
+}
+
+async function loadSensitive() {
+  try {
+    const page = await api('/sensitive-words?page=1&size=30');
+    swBody.innerHTML = (page.records || []).map(w => `
+      <tr>
+        <td>${w.id}</td><td><b>${w.word}</b></td><td><code>${w.replaceWord}</code></td>
+        <td><span class="st ${w.status === 1 ? 'st-2' : 'st-0'}">${w.status === 1 ? '启用' : '停用'}</span></td>
+        <td><div class="row" style="flex-wrap:nowrap">
+          <button class="ghost sm" onclick="toggleSensitive(${w.id}, ${w.status === 1 ? 0 : 1})">${w.status === 1 ? '停用' : '启用'}</button>
+          <button class="err sm" onclick="delSensitive(${w.id})">删除</button>
+        </div></td>
+      </tr>`).join('');
+  } catch (e) { toast(e.message, true); }
+}
+
+async function createSensitive() {
+  try {
+    await api('/sensitive-words', { method: 'POST', body: JSON.stringify({ word: swWord.value, replaceWord: swReplace.value }) });
+    swWord.value = ''; toast('敏感词新增成功'); loadSensitive();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function toggleSensitive(id, status) {
+  try { await api(`/sensitive-words/${id}/status?status=${status}`, { method: 'PUT' }); toast('状态已更新'); loadSensitive(); } catch (e) { toast(e.message, true); }
+}
+
+async function delSensitive(id) {
+  try { await api('/sensitive-words/' + id, { method: 'DELETE' }); toast('已删除'); loadSensitive(); } catch (e) { toast(e.message, true); }
+}
+
+async function reloadSensitive() {
+  try { const cnt = await api('/sensitive-words/reload', { method: 'POST' }); toast('词库已热刷新，共 ' + cnt + ' 个词'); } catch (e) { toast(e.message, true); }
 }
 
 async function loadUsers() {

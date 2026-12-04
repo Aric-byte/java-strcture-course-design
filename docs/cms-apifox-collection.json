@@ -2,17 +2,22 @@
   "openapi": "3.0.3",
   "info": {
     "title": "企业级 CMS 内容管理系统 RESTful API",
-    "version": "1.0.0",
-    "description": "《JAVA 框架技术（一）》课程项目设计，基于 Spring 6.2 + SpringMVC + MyBatis-Plus 3.5.7 + Tomcat 11。支持直接导入 ApiFox 进行联调测试。"
+    "version": "1.1.0",
+    "description": "《JAVA 框架技术（一）》课程项目设计，基于 Spring 6.2 + SpringMVC + MyBatis-Plus 3.5.7 + Tomcat 11。覆盖认证、RBAC、两级CAS审核、行级数据权限、垂直拆表、历史快照回滚、DFA敏感词、媒体素材、多标签、看板与公开门户。"
   },
   "servers": [
-    { "url": "http://127.0.0.1:8080/cms", "description": "本地 Tomcat 11 环境" }
+    { "url": "http://127.0.0.1:8080/cms-server", "description": "本地 Tomcat 11 环境" }
   ],
   "tags": [
     { "name": "认证模块" },
     { "name": "用户与RBAC" },
     { "name": "多级分类" },
     { "name": "文章与审核流" },
+    { "name": "历史版本与回滚" },
+    { "name": "DFA敏感词风控" },
+    { "name": "媒体素材库" },
+    { "name": "内容标签" },
+    { "name": "工作台看板与公开门户" },
     { "name": "操作审计日志" }
   ],
   "paths": {
@@ -260,6 +265,190 @@
           { "name": "operatorName", "in": "query", "schema": { "type": "string" } }
         ],
         "responses": { "200": { "description": "审计日志分页列表" } }
+      }
+    },
+    "/articles/{id}/first-audit": {
+      "post": {
+        "tags": ["文章与审核流"],
+        "summary": "文章初审（待初审 -> 待终审 / 已驳回，CAS并发控制）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "content": { "application/json": { "example": { "approved": true, "remark": "初审通过" } } } },
+        "responses": { "200": { "description": "初审完成" }, "403": { "description": "无权限或作者自审" } }
+      }
+    },
+    "/articles/{id}/final-audit": {
+      "post": {
+        "tags": ["文章与审核流"],
+        "summary": "文章终审（待终审 -> 已发布 / 已驳回，CAS并发控制）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "content": { "application/json": { "example": { "approved": true, "remark": "终审发布" } } } },
+        "responses": { "200": { "description": "终审完成" } }
+      }
+    },
+    "/articles/{id}/audit-records": {
+      "get": {
+        "tags": ["文章与审核流"],
+        "summary": "查询文章审核流转时间线",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "审核记录列表" } }
+      }
+    },
+    "/articles/{id}/history": {
+      "get": {
+        "tags": ["历史版本与回滚"],
+        "summary": "查询文章历史版本快照列表（不含正文大字段）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "历史版本列表" } }
+      }
+    },
+    "/articles/{id}/history/{historyId}": {
+      "get": {
+        "tags": ["历史版本与回滚"],
+        "summary": "查看指定历史版本完整快照",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "historyId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "历史版本详情" } }
+      }
+    },
+    "/articles/{id}/rollback/{historyId}": {
+      "post": {
+        "tags": ["历史版本与回滚"],
+        "summary": "一键回滚到指定历史版本（回滚前自动保留当前快照）",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "historyId", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "回滚成功" } }
+      }
+    },
+    "/sensitive-words": {
+      "get": {
+        "tags": ["DFA敏感词风控"],
+        "summary": "分页查询敏感词库",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "size", "in": "query", "schema": { "type": "integer", "default": 10 } },
+          { "name": "keyword", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "敏感词分页" } }
+      },
+      "post": {
+        "tags": ["DFA敏感词风控"],
+        "summary": "新增敏感词（自动热刷新 DFA 词库）",
+        "requestBody": { "content": { "application/json": { "example": { "word": "违规测试词", "replaceWord": "***" } } } },
+        "responses": { "200": { "description": "新增成功" } }
+      }
+    },
+    "/sensitive-words/{id}/status": {
+      "put": {
+        "tags": ["DFA敏感词风控"],
+        "summary": "启停敏感词",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "status", "in": "query", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "状态更新成功" } }
+      }
+    },
+    "/sensitive-words/{id}": {
+      "delete": {
+        "tags": ["DFA敏感词风控"],
+        "summary": "逻辑删除敏感词",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "删除成功" } }
+      }
+    },
+    "/sensitive-words/reload": {
+      "post": {
+        "tags": ["DFA敏感词风控"],
+        "summary": "手动热刷新内存 DFA 前缀树",
+        "responses": { "200": { "description": "刷新成功，返回加载词数" } }
+      }
+    },
+    "/media/upload": {
+      "post": {
+        "tags": ["媒体素材库"],
+        "summary": "上传媒体文件（白名单校验、10MB限制、UUID按日期落盘）",
+        "requestBody": { "content": { "multipart/form-data": { "schema": { "type": "object", "properties": { "file": { "type": "string", "format": "binary" } } } } } },
+        "responses": { "200": { "description": "上传成功并返回访问 URL" } }
+      }
+    },
+    "/media": {
+      "get": {
+        "tags": ["媒体素材库"],
+        "summary": "分页查询媒体素材列表",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "size", "in": "query", "schema": { "type": "integer", "default": 12 } }
+        ],
+        "responses": { "200": { "description": "素材分页" } }
+      }
+    },
+    "/media/{id}": {
+      "delete": {
+        "tags": ["媒体素材库"],
+        "summary": "逻辑删除媒体素材",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "删除成功" } }
+      }
+    },
+    "/tags": {
+      "get": {
+        "tags": ["内容标签"],
+        "summary": "查询全部启用标签",
+        "responses": { "200": { "description": "标签列表" } }
+      },
+      "post": {
+        "tags": ["内容标签"],
+        "summary": "新增内容标签",
+        "requestBody": { "content": { "application/json": { "example": { "name": "Spring 6", "color": "#5645d4" } } } },
+        "responses": { "200": { "description": "创建成功" } }
+      }
+    },
+    "/tags/article/{articleId}": {
+      "get": {
+        "tags": ["内容标签"],
+        "summary": "查询文章已绑定标签",
+        "parameters": [{ "name": "articleId", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "文章标签列表" } }
+      },
+      "put": {
+        "tags": ["内容标签"],
+        "summary": "批量绑定文章标签（MyBatis foreach）",
+        "parameters": [{ "name": "articleId", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "requestBody": { "content": { "application/json": { "example": { "tagIds": [1, 2] } } } },
+        "responses": { "200": { "description": "绑定成功" } }
+      }
+    },
+    "/stats/dashboard": {
+      "get": {
+        "tags": ["工作台看板与公开门户"],
+        "summary": "获取分角色工作台统计数据（状态分布、分类占比、热门Top5）",
+        "responses": { "200": { "description": "统计看板数据" } }
+      }
+    },
+    "/portal/categories": {
+      "get": {
+        "tags": ["工作台看板与公开门户"],
+        "summary": "公开门户：查询启用分类树（免登录）",
+        "responses": { "200": { "description": "分类树" } }
+      }
+    },
+    "/portal/articles": {
+      "get": {
+        "tags": ["工作台看板与公开门户"],
+        "summary": "公开门户：分页查询已发布文章（免登录）",
+        "responses": { "200": { "description": "已发布文章分页" } }
+      }
+    },
+    "/portal/articles/{id}": {
+      "get": {
+        "tags": ["工作台看板与公开门户"],
+        "summary": "公开门户：阅读已发布文章详情（免登录，自动累加阅读量）",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "文章详情与标签" } }
       }
     }
   }
