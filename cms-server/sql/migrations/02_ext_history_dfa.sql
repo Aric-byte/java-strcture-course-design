@@ -94,6 +94,23 @@ SELECT r.id, p.id FROM sys_role r, sys_permission p
 WHERE r.role_code = 'ADMIN' AND p.perm_code = 'cms:sensitive:write';
 
 -- ------------------------------------------------------------
+-- 4.1 历史回滚权限点（指南要求 cms:article:edit）
+--     项目原有写权限码是 cms:article:write；这里补一个语义更精确的
+--     edit 权限，绑定管理员与编辑，供回滚接口使用。
+-- ------------------------------------------------------------
+INSERT INTO sys_permission (perm_code, perm_name, resource_type, parent_id, sort_order)
+SELECT 'cms:article:edit', '文章编辑与历史回滚', 'API', 0, 37
+WHERE NOT EXISTS (SELECT 1 FROM sys_permission WHERE perm_code = 'cms:article:edit');
+
+INSERT IGNORE INTO sys_role_permission (role_id, permission_id)
+SELECT r.id, p.id FROM sys_role r, sys_permission p
+WHERE r.role_code = 'ADMIN' AND p.perm_code = 'cms:article:edit';
+
+INSERT IGNORE INTO sys_role_permission (role_id, permission_id)
+SELECT r.id, p.id FROM sys_role r, sys_permission p
+WHERE r.role_code = 'EDITOR' AND p.perm_code = 'cms:article:edit';
+
+-- ------------------------------------------------------------
 -- 5. 自检输出
 -- ------------------------------------------------------------
 SELECT 'article_ext' AS item, COUNT(*) AS cnt FROM cms_article_ext

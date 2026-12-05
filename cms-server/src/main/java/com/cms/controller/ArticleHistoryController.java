@@ -40,7 +40,7 @@ public class ArticleHistoryController {
 
     /** 回滚：回滚前会先保存当前版本，防止误操作丢失 */
     @PostMapping("/rollback/{historyId}")
-    @RequirePerm("cms:article:write")
+    @RequirePerm("cms:article:edit")
     @OpLog(module = "ARTICLE", action = "回滚文章历史版本")
     public Result<Void> rollback(@PathVariable Long id, @PathVariable Long historyId) {
         articleHistoryService.rollback(id, historyId);
